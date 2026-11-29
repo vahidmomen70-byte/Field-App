@@ -15,27 +15,23 @@ data class LicenseStatus(
     val licenseId: String = "",
     val edition: String = "",
     val expiresAt: Long = 0L,
-    val message: String
+    val message: String,
+    val isTrial: Boolean = false,
+    val trialEndsAt: Long = 0L,
+    val canCollect: Boolean = false
 )
 
 object LicenseManager {
     private const val PREFS = "fieldix_license"
     private const val LICENSE_KEY = "signed_license"
     private const val DEVICE_KEY = "installation_device_id"
+    private const val TRIAL_START_KEY = "trial_started_at"
+    private const val TRIAL_DAYS = 14L
+    private const val DAY_MS = 24L * 60L * 60L * 1000L
 
-    // Public verification key only. The matching private signing key must never be shipped in the app.
+    // Public verification key only. Never include the private signing key in the APK or repository.
     private const val PUBLIC_KEY_PEM = """
------BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA7NAqq5uzxK6o3k8g9khO
-l02+GWOnlj9f9D/GcrRZyOjWGrhFOOf/z4zElcNRAfilDf+C1BYPMHrVWflUPQj9
-eH+LP7H7U8s3yAMkFi9zs9m8Tr5J5Hipdzwh2bRBJjn+aukC3mPPUw48ZZJxXACm
-dTt0orGGaKYdHRr6IU+pYZPF8n1v8LBmg0hfLe71LAheTfZQoreRNMi8nHZ8f+zo
-IPVkBxGO/D/epIyZxvMpsOKyPKWsxNgoim+VGAR9mzxsmTlqqL3HT/28fu7MrD/d
-usczhlikX4AGYGCHuHs0cIi0fvYfVYXfvzcBzpUjDCuuvTbjyr+lr7tQJbiKui+w
-AT6flEjU0sxdgdP3XjmoxnBfUc3D8bcRSzkUAtPQlaaTwDi+6O2zQpuk2C/45JsB
-W8d78FlRsBgk+fWG+BdnECk3iXdZz5lQQHSkuJ532eIAs4s5vE7vcmFHg7vlgU/V
-hS3jwOwl1AiXH8peRjimlms3mu6jlbGF8YEUsVjlTrqbAgMBAAE=
------END PUBLIC KEY-----
+-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_SIGNING_PUBLIC_KEY\n-----END PUBLIC KEY-----
     """
 
     fun getDeviceId(context: Context): String {
@@ -68,19 +64,46 @@ hS3jwOwl1AiXH8peRjimlms3mu6jlbGF8YEUsVjlTrqbAgMBAAE=
     }
 
     fun getStatus(context: Context): LicenseStatus {
-        val code = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(LICENSE_KEY, null)
-        if (code.isNullOrBlank()) {
-            return LicenseStatus(false, message = "هنوز لایسنس فعال نشده است.")
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        var trialStart = prefs.getLong(TRIAL_START_KEY, 0L)
+        if (trialStart <= 0L) {
+            trialStart = now
+            prefs.edit().putLong(TRIAL_START_KEY, trialStart).apply()
         }
-        val payload = verify(context, code)
-            ?: return LicenseStatus(false, message = "لایسنس ذخیره‌شده معتبر نیست یا منقضی شده است.")
+
+        val code = prefs.getString(LICENSE_KEY, null)
+        if (!code.isNullOrBlank()) {
+            val payload = verify(context, code)
+            if (payload != null) {
+                return LicenseStatus(
+                    isValid = true,
+                    licenseId = payload.optString("licenseId"),
+                    edition = payload.optString("edition", "Standard"),
+                    expiresAt = payload.optLong("expiresAt", 0L),
+                    message = "لایسنس با موفقیت تأیید شده است.",
+                    canCollect = true
+                )
+            }
+        }
+
+        val trialEnd = trialStart + TRIAL_DAYS * DAY_MS
+        if (now < trialEnd) {
+            val remaining = ((trialEnd - now) / DAY_MS) + 1L
+            return LicenseStatus(
+                isValid = false,
+                message = "نسخه آزمایشی فعال است؛ $remaining روز تا پایان دوره باقی مانده است.",
+                isTrial = true,
+                trialEndsAt = trialEnd,
+                canCollect = true
+            )
+        }
+
         return LicenseStatus(
-            isValid = true,
-            licenseId = payload.optString("licenseId"),
-            edition = payload.optString("edition", "Standard"),
-            expiresAt = payload.optLong("expiresAt", 0L),
-            message = "لایسنس با موفقیت تأیید شده است."
+            isValid = false,
+            message = "دوره آزمایشی ۱۴ روزه پایان یافته است. برای ادامه برداشت، لایسنس را فعال کنید. اطلاعات قبلی و خروجی Excel همچنان در دسترس هستند.",
+            trialEndsAt = trialEnd,
+            canCollect = false
         )
     }
 
