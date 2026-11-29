@@ -46,6 +46,7 @@ private const val PREFS = "fieldix_local_data"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
 private const val MIN_ALT_KEY = "min_alt_records"
+private const val STRUCTURAL_KEY = "structural_records"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +110,26 @@ private fun saveMinAlt(context: Context, records: List<MinAltRecord>) {
         .edit().putStringSet(MIN_ALT_KEY, records.map { it.encode() }.toSet()).apply()
 }
 
+private data class StructuralRecord(
+    val waypoint: String, val structure: String, val azimuth: String,
+    val dip: String, val dipDirection: String, val length: String, val thickness: String
+) {
+    fun encode() = listOf(waypoint, structure, azimuth, dip, dipDirection, length, thickness).joinToString("|")
+}
+
+private fun loadStructural(context: Context): List<StructuralRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(STRUCTURAL_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 7) StructuralRecord(p[0], p[1], p[2], p[3], p[4], p[5], p[6]) else null
+        } ?: emptyList()
+
+private fun saveStructural(context: Context, records: List<StructuralRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(STRUCTURAL_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
 private data class Waypoint(
     val number: String, val date: String, val geologist: String,
     val profile: String, val x: String, val y: String, val z: String
@@ -131,6 +152,7 @@ private fun FieldixApp() {
     var points by remember { mutableStateOf(loadPoints(context)) }
     var lithologyRecords by remember { mutableStateOf(loadLithology(context)) }
     var minAltRecords by remember { mutableStateOf(loadMinAlt(context)) }
+    var structuralRecords by remember { mutableStateOf(loadStructural(context)) }
 
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
@@ -141,6 +163,15 @@ private fun FieldixApp() {
                 onSaved = { point ->
                     points = points + point
                     savePoints(context, points)
+                }
+            )
+            "structural" -> StructuralScreen(
+                points = points,
+                records = structuralRecords,
+                onBack = { page = "home" },
+                onSaved = { record ->
+                    structuralRecords = structuralRecords + record
+                    saveStructural(context, structuralRecords)
                 }
             )
             "minalt" -> MinAltScreen(
@@ -171,6 +202,7 @@ private fun FieldixApp() {
                         "WP & CS" -> page = "wp"
                         "Lithology" -> page = "lithology"
                         "MIN & ALT" -> page = "minalt"
+                        "Structural" -> page = "structural"
                         else -> { selected = it; page = "section" }
                     }
                 },
@@ -431,6 +463,100 @@ private fun LithologyScreen(
     }
 }
 
+
+
+@Composable
+private fun StructuralScreen(
+    points: List<Waypoint>,
+    records: List<StructuralRecord>,
+    onBack: () -> Unit,
+    onSaved: (StructuralRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var structure by rememberSaveable { mutableStateOf("") }
+    var azimuth by rememberSaveable { mutableStateOf("") }
+    var dip by rememberSaveable { mutableStateOf("") }
+    var dipDirection by rememberSaveable { mutableStateOf("") }
+    var length by rememberSaveable { mutableStateOf("") }
+    var thickness by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    fun angle(raw: String, min: Int, max: Int, width: Int): String? {
+        val n = raw.trim().toIntOrNull() ?: return null
+        if (n !in min..max) return null
+        return n.toString().padStart(width, '0')
+    }
+    fun decimal(raw: String): Boolean =
+        raw.isBlank() || raw.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0.0 } == true
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Structural", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت ساختارهای زمین‌شناسی برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) Text("برای ثبت ساختار، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                InputField("Structure", structure, { structure = it })
+                Text("جهت و شیب", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Azimuth (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                InputField("Dip (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
+                InputField("DDirection (000–360)", dipDirection, { dipDirection = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                Text("ابعاد (متر)", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Length", length, { length = it }, numeric = true)
+                InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                Text(
+                    "Structure از فهرست ترکیبی Structure-Type و Min Occurrence تکمیل خواهد شد؛ ورود دستی فعلاً فعال است.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
+                        val az = angle(azimuth, 0, 360, 3)
+                        val dp = angle(dip, 0, 90, 2)
+                        val dd = angle(dipDirection, 0, 360, 3)
+                        if (normalized == null || points.none { it.number == normalized }) {
+                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        } else if (structure.isBlank()) {
+                            message = "نوع ساختار را وارد کنید."
+                        } else if (az == null || dp == null || dd == null) {
+                            message = "Azimuth و DDirection باید 000 تا 360 و Dip باید 00 تا 90 درجه باشد."
+                        } else if (!decimal(length) || !decimal(thickness)) {
+                            message = "Length و Thickness باید عدد غیرمنفی برحسب متر باشند."
+                        } else {
+                            onSaved(StructuralRecord(
+                                normalized, structure.trim(), az, dp, dd,
+                                length.trim().replace(',', '.'), thickness.trim().replace(',', '.')
+                            ))
+                            structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
+                            message = "اطلاعات ساختاری نقطه $normalized ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("ذخیره اطلاعات Structural") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text("Structure: ${record.structure}", color = LightText)
+                        Text("Azimuth: ${record.azimuth}  |  Dip: ${record.dip}  |  DDirection: ${record.dipDirection}", color = LightText)
+                        if (record.length.isNotBlank()) Text("Length: ${record.length} m", color = LightText)
+                        if (record.thickness.isNotBlank()) Text("Thickness: ${record.thickness} m", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun MinAltScreen(
