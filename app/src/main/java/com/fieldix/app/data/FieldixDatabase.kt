@@ -37,7 +37,7 @@ data class WaypointEntity(
         childColumns = ["waypointNo"],
         onDelete = ForeignKey.CASCADE
     )],
-    indices = [Index("waypointNo")]
+    indices = [Index(value = ["waypointNo"])]
 )
 data class LithologyEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -56,7 +56,7 @@ data class LithologyEntity(
         childColumns = ["waypointNo"],
         onDelete = ForeignKey.CASCADE
     )],
-    indices = [Index("waypointNo")]
+    indices = [Index(value = ["waypointNo"])]
 )
 data class MinAltEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -75,7 +75,7 @@ data class MinAltEntity(
         childColumns = ["waypointNo"],
         onDelete = ForeignKey.CASCADE
     )],
-    indices = [Index("waypointNo")]
+    indices = [Index(value = ["waypointNo"])]
 )
 data class StructuralEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -96,7 +96,7 @@ data class StructuralEntity(
         childColumns = ["waypointNo"],
         onDelete = ForeignKey.CASCADE
     )],
-    indices = [Index("waypointNo")]
+    indices = [Index(value = ["waypointNo"])]
 )
 data class FaultEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -116,7 +116,7 @@ data class FaultEntity(
         childColumns = ["waypointNo"],
         onDelete = ForeignKey.CASCADE
     )],
-    indices = [Index("waypointNo"), Index("sampleId")]
+    indices = [Index(value = ["waypointNo"]), Index(value = ["sampleId"])]
 )
 data class SampleDescEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
