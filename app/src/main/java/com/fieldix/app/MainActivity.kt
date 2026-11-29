@@ -37,6 +37,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.launch
+import com.fieldix.app.data.FieldixDatabase
+import com.fieldix.app.data.FieldixDao
+import com.fieldix.app.data.WaypointEntity
+import com.fieldix.app.data.LithologyEntity
+import com.fieldix.app.data.MinAltEntity
+import com.fieldix.app.data.StructuralEntity
+import com.fieldix.app.data.FaultEntity
+import com.fieldix.app.data.migrateLegacyFieldData
 
 private val Navy = Color(0xFF111820)
 private val CardSurface = Color(0xFF202D38)
@@ -170,11 +179,35 @@ private fun FieldixApp() {
     var page by rememberSaveable { mutableStateOf("home") }
     var selected by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
-    var points by remember { mutableStateOf(loadPoints(context)) }
-    var lithologyRecords by remember { mutableStateOf(loadLithology(context)) }
-    var minAltRecords by remember { mutableStateOf(loadMinAlt(context)) }
-    var structuralRecords by remember { mutableStateOf(loadStructural(context)) }
-    var faultRecords by remember { mutableStateOf(loadFaults(context)) }
+    val database = remember(context) { FieldixDatabase.getInstance(context) }
+    val dao = remember(database) { database.fieldixDao() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(database) {
+        migrateLegacyFieldData(context, database)
+    }
+
+    val waypointRows by dao.observeWaypoints().collectAsState(initial = emptyList())
+    val lithologyRows by dao.observeLithology().collectAsState(initial = emptyList())
+    val minAltRows by dao.observeMinAlt().collectAsState(initial = emptyList())
+    val structuralRows by dao.observeStructural().collectAsState(initial = emptyList())
+    val faultRows by dao.observeFaults().collectAsState(initial = emptyList())
+
+    val points = waypointRows.map {
+        Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
+    }
+    val lithologyRecords = lithologyRows.map {
+        LithologyRecord(it.waypointNo, it.lithology, it.colour, it.colourModifier, it.contact)
+    }
+    val minAltRecords = minAltRows.map {
+        MinAltRecord(it.waypointNo, it.mineralization, it.altWeak, it.altModerate, it.altStrong)
+    }
+    val structuralRecords = structuralRows.map {
+        StructuralRecord(it.waypointNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
+    }
+    val faultRecords = faultRows.map {
+        FaultRecord(it.waypointNo, it.typeFault, it.azimuth, it.dip, it.dipDirection, it.rake)
+    }
 
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
@@ -183,8 +216,12 @@ private fun FieldixApp() {
             "wp" -> WaypointScreen(
                 onBack = { page = "home" },
                 onSaved = { point ->
-                    points = points + point
-                    savePoints(context, points)
+                    scope.launch {
+                        dao.upsertWaypoint(
+                            WaypointEntity(point.number, point.date, point.geologist, point.profile,
+                                point.x, point.y, point.z)
+                        )
+                    }
                 }
             )
             "fault" -> FaultScreen(
@@ -192,8 +229,13 @@ private fun FieldixApp() {
                 records = faultRecords,
                 onBack = { page = "home" },
                 onSaved = { record ->
-                    faultRecords = faultRecords + record
-                    saveFaults(context, faultRecords)
+                    scope.launch {
+                        dao.insertFault(FaultEntity(
+                            waypointNo = record.waypoint, typeFault = record.typeFault,
+                            azimuth = record.azimuth, dip = record.dip,
+                            dipDirection = record.dipDirection, rake = record.rake
+                        ))
+                    }
                 }
             )
             "structural" -> StructuralScreen(
@@ -201,8 +243,14 @@ private fun FieldixApp() {
                 records = structuralRecords,
                 onBack = { page = "home" },
                 onSaved = { record ->
-                    structuralRecords = structuralRecords + record
-                    saveStructural(context, structuralRecords)
+                    scope.launch {
+                        dao.insertStructural(StructuralEntity(
+                            waypointNo = record.waypoint, structure = record.structure,
+                            azimuth = record.azimuth, dip = record.dip,
+                            dipDirection = record.dipDirection, length = record.length,
+                            thickness = record.thickness
+                        ))
+                    }
                 }
             )
             "minalt" -> MinAltScreen(
@@ -210,8 +258,13 @@ private fun FieldixApp() {
                 records = minAltRecords,
                 onBack = { page = "home" },
                 onSaved = { record ->
-                    minAltRecords = minAltRecords + record
-                    saveMinAlt(context, minAltRecords)
+                    scope.launch {
+                        dao.insertMinAlt(MinAltEntity(
+                            waypointNo = record.waypoint, mineralization = record.mineralization,
+                            altWeak = record.altWeak, altModerate = record.altModerate,
+                            altStrong = record.altStrong
+                        ))
+                    }
                 }
             )
             "lithology" -> LithologyScreen(
@@ -219,13 +272,19 @@ private fun FieldixApp() {
                 records = lithologyRecords,
                 onBack = { page = "home" },
                 onSaved = { record ->
-                    lithologyRecords = lithologyRecords + record
-                    saveLithology(context, lithologyRecords)
+                    scope.launch {
+                        dao.insertLithology(LithologyEntity(
+                            waypointNo = record.waypoint, lithology = record.lithology,
+                            colour = record.colour, colourModifier = record.colourModifier,
+                            contact = record.contact
+                        ))
+                    }
                 }
             )
             "section" -> if (selected == "SMP & DESC") {
                 SampleDescScreen(
                     pointNumbers = points.map { it.number },
+                    dao = dao,
                     onBack = { page = "home" }
                 )
             } else {
