@@ -44,6 +44,7 @@ private val MineralGreen = Color(0xFF8ED7B5)
 private val LightText = Color(0xFFF2F5F7)
 private const val PREFS = "fieldix_local_data"
 private const val POINTS_KEY = "wp_points"
+private const val LITHOLOGY_KEY = "lithology_records"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +68,26 @@ private val sections = listOf(
     Section("SMP & DESC", "نمونه‌ها و توضیحات")
 )
 
+private data class LithologyRecord(
+    val waypoint: String, val lithology: String, val colour: String,
+    val colourModifier: String, val contact: String
+) {
+    fun encode() = listOf(waypoint, lithology, colour, colourModifier, contact).joinToString("|")
+}
+
+private fun loadLithology(context: Context): List<LithologyRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(LITHOLOGY_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 5) LithologyRecord(p[0], p[1], p[2], p[3], p[4]) else null
+        } ?: emptyList()
+
+private fun saveLithology(context: Context, records: List<LithologyRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(LITHOLOGY_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
 private data class Waypoint(
     val number: String, val date: String, val geologist: String,
     val profile: String, val x: String, val y: String, val z: String
@@ -87,6 +108,7 @@ private fun FieldixApp() {
     var selected by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     var points by remember { mutableStateOf(loadPoints(context)) }
+    var lithologyRecords by remember { mutableStateOf(loadLithology(context)) }
 
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
@@ -99,14 +121,26 @@ private fun FieldixApp() {
                     savePoints(context, points)
                 }
             )
+            "lithology" -> LithologyScreen(
+                points = points,
+                records = lithologyRecords,
+                onBack = { page = "home" },
+                onSaved = { record ->
+                    lithologyRecords = lithologyRecords + record
+                    saveLithology(context, lithologyRecords)
+                }
+            )
             "section" -> PlaceholderScreen(
                 selected,
                 "فرم این بخش در مرحله بعد مطابق ساختار تأییدشده FIELDIX پیاده‌سازی می‌شود."
             ) { page = "home" }
             else -> HomeScreen(
                 onSection = {
-                    if (it == "WP & CS") page = "wp"
-                    else { selected = it; page = "section" }
+                    when (it) {
+                        "WP & CS" -> page = "wp"
+                        "Lithology" -> page = "lithology"
+                        else -> { selected = it; page = "section" }
+                    }
                 },
                 onRecorded = { page = "recorded" },
                 onAbout = { page = "about" }
@@ -288,6 +322,79 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
         }
         if (message.startsWith("نقطه")) {
             Text(message, color = MineralGreen, modifier = Modifier.padding(vertical = 6.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun LithologyScreen(
+    points: List<Waypoint>,
+    records: List<LithologyRecord>,
+    onBack: () -> Unit,
+    onSaved: (LithologyRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var lithology by rememberSaveable { mutableStateOf("") }
+    var colour by rememberSaveable { mutableStateOf("") }
+    var colourModifier by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Lithology", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت سنگ‌شناسی و نوع تماس برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) {
+            Text("برای اتصال اطلاعات سنگ‌شناسی، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                Text("اطلاعات سنگ‌شناسی", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Lithology", lithology, { lithology = it })
+                InputField("Colour", colour, { colour = it })
+                InputField("Colour Modifier", colourModifier, { colourModifier = it })
+                InputField("Contact", contact, { contact = it })
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "ورود دستی فعال است. فهرست‌های مرجع USGS پس از بارگذاری مجدد فایل USGS.xlsx به پیشنهادهای انتخابی متصل می‌شوند.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        if (waypoint.isBlank() || points.none { it.number == waypoint.padStart(3, '0') }) {
+                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        } else if (listOf(lithology, colour, colourModifier, contact).all { it.isBlank() }) {
+                            message = "حداقل یکی از فیلدهای سنگ‌شناسی را وارد کنید."
+                        } else {
+                            onSaved(LithologyRecord(waypoint.padStart(3, '0'), lithology.trim(), colour.trim(), colourModifier.trim(), contact.trim()))
+                            lithology = ""; colour = ""; colourModifier = ""; contact = ""
+                            message = "اطلاعات سنگ‌شناسی نقطه ${waypoint.padStart(3, '0')} ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("ذخیره اطلاعات سنگ‌شناسی") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        if (record.lithology.isNotBlank()) Text("Lithology: ${record.lithology}", color = LightText)
+                        if (record.colour.isNotBlank()) Text("Colour: ${record.colour}", color = LightText)
+                        if (record.colourModifier.isNotBlank()) Text("Colour Modifier: ${record.colourModifier}", color = LightText)
+                        if (record.contact.isNotBlank()) Text("Contact: ${record.contact}", color = LightText)
+                    }
+                }
+            }
         }
     }
 }
