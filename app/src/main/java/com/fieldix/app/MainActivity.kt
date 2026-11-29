@@ -45,6 +45,7 @@ import com.fieldix.app.data.LithologyEntity
 import com.fieldix.app.data.MinAltEntity
 import com.fieldix.app.data.StructuralEntity
 import com.fieldix.app.data.FaultEntity
+import com.fieldix.app.data.SampleDescEntity
 import com.fieldix.app.data.migrateLegacyFieldData
 
 private val Navy = Color(0xFF111820)
@@ -192,6 +193,7 @@ private fun FieldixApp() {
     val minAltRows by dao.observeMinAlt().collectAsState(initial = emptyList())
     val structuralRows by dao.observeStructural().collectAsState(initial = emptyList())
     val faultRows by dao.observeFaults().collectAsState(initial = emptyList())
+    val sampleDescRows by dao.observeSampleDesc().collectAsState(initial = emptyList())
 
     val points = waypointRows.map {
         Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
@@ -212,7 +214,29 @@ private fun FieldixApp() {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
             "about" -> AboutScreen { page = "home" }
-            "recorded" -> RecordedPointsScreen(points, onBack = { page = "home" })
+            "recorded" -> RecordedPointsScreen(
+                points = points,
+                onBack = { page = "home" },
+                onPointClick = { number -> selected = number; page = "point_detail" }
+            )
+            "point_detail" -> {
+                val point = points.firstOrNull { it.number == selected }
+                if (point == null) {
+                    PlaceholderScreen("جزئیات نقطه", "این نقطه دیگر در فهرست نقاط ثبت‌شده وجود ندارد.") {
+                        page = "recorded"
+                    }
+                } else {
+                    PointDetailsScreen(
+                        point = point,
+                        lithology = lithologyRows.filter { it.waypointNo == selected },
+                        minAlt = minAltRows.filter { it.waypointNo == selected },
+                        structural = structuralRows.filter { it.waypointNo == selected },
+                        faults = faultRows.filter { it.waypointNo == selected },
+                        samples = sampleDescRows.filter { it.waypointNo == selected },
+                        onBack = { page = "recorded" }
+                    )
+                }
+            }
             "wp" -> WaypointScreen(
                 onBack = { page = "home" },
                 onSaved = { point ->
@@ -841,7 +865,11 @@ private fun InputField(
 }
 
 @Composable
-private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
+private fun RecordedPointsScreen(
+    points: List<Waypoint>,
+    onBack: () -> Unit,
+    onPointClick: (String) -> Unit
+) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val filteredPoints = remember(points, searchQuery) {
         val query = searchQuery.trim()
@@ -858,7 +886,6 @@ private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = searchQuery,
@@ -879,42 +906,29 @@ private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
             )
         )
         Spacer(Modifier.height(8.dp))
-        Text(
-            "نمایش ${filteredPoints.size} از ${points.size} نقطه",
-            color = Color.LightGray,
-            fontSize = 12.sp
-        )
+        Text("نمایش ${filteredPoints.size} از ${points.size} نقطه", color = Color.LightGray, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
 
         when {
-            points.isEmpty() -> {
-                Text("هنوز نقطه‌ای ثبت نشده است.", color = LightText)
-            }
-            filteredPoints.isEmpty() -> {
-                Text("موردی با این شماره نقطه یا پروفیل پیدا نشد.", color = LightText)
-            }
+            points.isEmpty() -> Text("هنوز نقطه‌ای ثبت نشده است.", color = LightText)
+            filteredPoints.isEmpty() -> Text("موردی با این شماره نقطه یا پروفیل پیدا نشد.", color = LightText)
             else -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filteredPoints, key = { it.number }) { point ->
                         Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onPointClick(point.number) },
                             colors = CardDefaults.cardColors(containerColor = CardSurface),
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                Text(
-                                    "نقطه ${point.number}",
-                                    color = MineralGreen,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "تاریخ: ${point.date}  |  پروفیل: ${point.profile}",
-                                    color = LightText
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("نقطه ${point.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("مشاهده جزئیات  ›", color = MineralGreen, fontSize = 12.sp)
+                                }
+                                Text("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", color = LightText)
                                 Text("زمین‌شناس: ${point.geologist}", color = Color.LightGray)
-                                Text(
-                                    "X: ${point.x}   Y: ${point.y}   Z: ${point.z}",
-                                    color = Color.LightGray
-                                )
+                                Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = Color.LightGray)
                             }
                         }
                     }
@@ -923,6 +937,133 @@ private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun PointDetailsScreen(
+    point: Waypoint,
+    lithology: List<LithologyEntity>,
+    minAlt: List<MinAltEntity>,
+    structural: List<StructuralEntity>,
+    faults: List<FaultEntity>,
+    samples: List<SampleDescEntity>,
+    onBack: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("جزئیات نقطه ${point.number}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("پروفیل ${point.profile}", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                DetailSection("1. WP & CS", 1) {
+                    DetailLine("WPT_NO", point.number)
+                    DetailLine("Date", point.date)
+                    DetailLine("Geologist", point.geologist)
+                    DetailLine("Profile_No", point.profile)
+                    DetailLine("X_UTM", point.x)
+                    DetailLine("Y_UTM", point.y)
+                    DetailLine("Z_UTM", point.z)
+                }
+            }
+            item {
+                DetailSection("2. Lithology", lithology.size) {
+                    lithology.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                        DetailLine("Lithology", row.lithology)
+                        DetailLine("Colour", row.colour)
+                        DetailLine("Colour Modifier", row.colourModifier)
+                        DetailLine("Contact", row.contact)
+                    }
+                }
+            }
+            item {
+                DetailSection("3. MIN & ALT", minAlt.size) {
+                    minAlt.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                        DetailLine("Mineralization", row.mineralization)
+                        DetailLine("Alt_Weak", row.altWeak)
+                        DetailLine("Alt_Modrate", row.altModerate)
+                        DetailLine("Alt_Strong", row.altStrong)
+                    }
+                }
+            }
+            item {
+                DetailSection("4. Structural", structural.size) {
+                    structural.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                        DetailLine("Structure", row.structure)
+                        DetailLine("Azimuth", row.azimuth)
+                        DetailLine("Dip", row.dip)
+                        DetailLine("DDirection", row.dipDirection)
+                        DetailLine("Length (m)", row.length)
+                        DetailLine("Thickness (m)", row.thickness)
+                    }
+                }
+            }
+            item {
+                DetailSection("5. Fault", faults.size) {
+                    faults.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                        DetailLine("Type_Fault", row.typeFault)
+                        DetailLine("Azim_Fault", row.azimuth)
+                        DetailLine("Dip_Fault", row.dip)
+                        DetailLine("Dddirection_Fault", row.dipDirection)
+                        DetailLine("Rake", row.rake)
+                    }
+                }
+            }
+            item {
+                DetailSection("6. SMP & DESC", samples.size) {
+                    samples.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                        DetailLine("Sample ID", row.sampleId)
+                        DetailLine("Anlz_Typ", row.analysisType)
+                        DetailLine("Prop_BH/TR", row.property)
+                        DetailLine("Pic_Num", row.picNum)
+                        DetailLine("Describe", row.description)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailSection(title: String, count: Int, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = MineralGreen, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("$count رکورد", color = Color.LightGray, fontSize = 11.sp)
+            }
+            if (count == 0) {
+                Text("برای این نقطه اطلاعاتی ثبت نشده است.", color = Color.Gray, fontSize = 12.sp)
+            } else {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    if (value.isNotBlank()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            Text(label, color = Color.LightGray, fontSize = 10.sp)
+            Text(value, color = LightText, fontSize = 13.sp)
+        }
+    }
+}
+
 private data class UtmCoordinate(
     val easting: Double, val northing: Double, val zone: Int, val hemisphere: String
 )
