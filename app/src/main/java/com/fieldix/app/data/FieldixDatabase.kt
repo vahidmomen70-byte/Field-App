@@ -148,6 +148,21 @@ interface FieldixDao {
     @Query("SELECT * FROM waypoints ORDER BY CAST(wptNo AS INTEGER)")
     suspend fun getWaypoints(): List<WaypointEntity>
 
+    @Query("SELECT * FROM lithology_records ORDER BY id")
+    suspend fun getAllLithology(): List<LithologyEntity>
+
+    @Query("SELECT * FROM min_alt_records ORDER BY id")
+    suspend fun getAllMinAlt(): List<MinAltEntity>
+
+    @Query("SELECT * FROM structural_records ORDER BY id")
+    suspend fun getAllStructural(): List<StructuralEntity>
+
+    @Query("SELECT * FROM fault_records ORDER BY id")
+    suspend fun getAllFaults(): List<FaultEntity>
+
+    @Query("SELECT * FROM sample_desc_records ORDER BY id")
+    suspend fun getAllSampleDesc(): List<SampleDescEntity>
+
     @Query("SELECT * FROM waypoints WHERE wptNo = :number LIMIT 1")
     suspend fun getWaypoint(number: String): WaypointEntity?
 
