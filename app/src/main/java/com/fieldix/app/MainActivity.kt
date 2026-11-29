@@ -842,23 +842,80 @@ private fun InputField(
 
 @Composable
 private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredPoints = remember(points, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isBlank()) points
+        else points.filter { point ->
+            point.number.contains(query, ignoreCase = true) ||
+                point.profile.contains(query, ignoreCase = true)
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Navy).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("نقاط ثبت‌شده", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        if (points.isEmpty()) {
-            Text("هنوز نقطه‌ای ثبت نشده است.", color = LightText)
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(points) { point ->
-                    Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                            Text("نقطه ${point.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
-                            Text("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", color = LightText)
-                            Text("زمین‌شناس: ${point.geologist}", color = Color.LightGray)
-                            Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = Color.LightGray)
+
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("جست‌وجو بر اساس WPT_NO یا Profile_No") },
+            placeholder = { Text("شماره نقطه یا پروفیل را وارد کنید") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            trailingIcon = {
+                if (searchQuery.isNotBlank()) {
+                    TextButton(onClick = { searchQuery = "" }) { Text("پاک‌کردن") }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MineralGreen,
+                focusedLabelColor = MineralGreen,
+                cursorColor = MineralGreen
+            )
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "نمایش ${filteredPoints.size} از ${points.size} نقطه",
+            color = Color.LightGray,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+
+        when {
+            points.isEmpty() -> {
+                Text("هنوز نقطه‌ای ثبت نشده است.", color = LightText)
+            }
+            filteredPoints.isEmpty() -> {
+                Text("موردی با این شماره نقطه یا پروفیل پیدا نشد.", color = LightText)
+            }
+            else -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filteredPoints, key = { it.number }) { point ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = CardSurface),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                Text(
+                                    "نقطه ${point.number}",
+                                    color = MineralGreen,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "تاریخ: ${point.date}  |  پروفیل: ${point.profile}",
+                                    color = LightText
+                                )
+                                Text("زمین‌شناس: ${point.geologist}", color = Color.LightGray)
+                                Text(
+                                    "X: ${point.x}   Y: ${point.y}   Z: ${point.z}",
+                                    color = Color.LightGray
+                                )
+                            }
                         }
                     }
                 }
@@ -866,8 +923,6 @@ private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
         }
     }
 }
-
-
 private data class UtmCoordinate(
     val easting: Double, val northing: Double, val zone: Int, val hemisphere: String
 )
