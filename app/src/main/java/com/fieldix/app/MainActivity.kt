@@ -217,6 +217,10 @@ private fun FieldixApp() {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
             "about" -> AboutScreen { page = "home" }
+            "export" -> ExcelExportScreen(
+                dao = dao,
+                onBack = { page = "home" }
+            )
             "license" -> LicenseScreen(
                 status = licenseStatus,
                 onActivate = { code ->
@@ -342,19 +346,28 @@ private fun FieldixApp() {
             }
             else -> HomeScreen(
                 onSection = {
-                    when (it) {
-                        "WP & CS" -> page = "wp"
-                        "Lithology" -> page = "lithology"
-                        "MIN & ALT" -> page = "minalt"
-                        "Structural" -> page = "structural"
-                        "Fault" -> page = "fault"
-                        else -> { selected = it; page = "section" }
+                    if (!licenseStatus.canCollect) {
+                        page = "license"
+                    } else {
+                        when (it) {
+                            "WP & CS" -> page = "wp"
+                            "Lithology" -> page = "lithology"
+                            "MIN & ALT" -> page = "minalt"
+                            "Structural" -> page = "structural"
+                            "Fault" -> page = "fault"
+                            else -> { selected = it; page = "section" }
+                        }
                     }
                 },
                 onRecorded = { page = "recorded" },
+                onExport = { page = "export" },
                 onAbout = { page = "about" },
                 onLicense = { page = "license" },
-                licenseLabel = if (licenseStatus.isValid) "لایسنس فعال" else "مدیریت لایسنس"
+                licenseLabel = when {
+                    licenseStatus.isValid -> "لایسنس فعال"
+                    licenseStatus.isTrial -> "دوره آزمایشی فعال"
+                    else -> "فعال‌سازی لایسنس"
+                }
             )
         }
     }
@@ -376,8 +389,8 @@ private fun savePoints(context: Context, points: List<Waypoint>) {
 
 @Composable
 private fun HomeScreen(
-    onSection: (String) -> Unit, onRecorded: () -> Unit, onAbout: () -> Unit,
-    onLicense: () -> Unit, licenseLabel: String
+    onSection: (String) -> Unit, onRecorded: () -> Unit, onExport: () -> Unit,
+    onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
         Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
@@ -406,6 +419,8 @@ private fun HomeScreen(
             }
         }
         Button(onClick = onRecorded, modifier = Modifier.fillMaxWidth()) { Text("نقاط ثبت‌شده") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("خروجی Excel (.xls)") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onLicense, modifier = Modifier.fillMaxWidth()) {
             Text(licenseLabel)
