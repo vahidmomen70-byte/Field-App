@@ -2,6 +2,8 @@ package com.fieldix.app.licensing
 
 import android.content.Context
 import android.util.Base64
+import android.provider.Settings
+import java.security.MessageDigest
 import org.json.JSONObject
 import java.security.KeyFactory
 import java.security.Signature
@@ -35,12 +37,21 @@ cQIDAQAB
 """
 
     fun getDeviceId(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val current = prefs.getString(DEVICE_KEY, null)
-        if (!current.isNullOrBlank()) return current
-        val created = UUID.randomUUID().toString()
-        prefs.edit().putString(DEVICE_KEY, created).apply()
-        return created
+        val androidId = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ANDROID_ID
+        ).orEmpty()
+        val source = if (androidId.isNotBlank()) {
+            "${context.packageName}:$androidId"
+        } else {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs.getString(DEVICE_KEY, null) ?: UUID.randomUUID().toString().also {
+                prefs.edit().putString(DEVICE_KEY, it).apply()
+            }
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(source.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     fun activate(context: Context, rawCode: String): String? {
