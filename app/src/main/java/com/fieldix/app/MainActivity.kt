@@ -233,7 +233,18 @@ private fun FieldixApp() {
                         structural = structuralRows.filter { it.waypointNo == selected },
                         faults = faultRows.filter { it.waypointNo == selected },
                         samples = sampleDescRows.filter { it.waypointNo == selected },
-                        onBack = { page = "recorded" }
+                        onBack = { page = "recorded" },
+                        onDeletePoint = {
+                            scope.launch {
+                                dao.deleteWaypoint(selected)
+                                page = "recorded"
+                            }
+                        },
+                        onDeleteLithology = { id -> scope.launch { dao.deleteLithology(id) } },
+                        onDeleteMinAlt = { id -> scope.launch { dao.deleteMinAlt(id) } },
+                        onDeleteStructural = { id -> scope.launch { dao.deleteStructural(id) } },
+                        onDeleteFault = { id -> scope.launch { dao.deleteFault(id) } },
+                        onDeleteSample = { id -> scope.launch { dao.deleteSampleDesc(id) } }
                     )
                 }
             }
@@ -946,7 +957,13 @@ private fun PointDetailsScreen(
     structural: List<StructuralEntity>,
     faults: List<FaultEntity>,
     samples: List<SampleDescEntity>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onDeletePoint: () -> Unit,
+    onDeleteLithology: (Long) -> Unit,
+    onDeleteMinAlt: (Long) -> Unit,
+    onDeleteStructural: (Long) -> Unit,
+    onDeleteFault: (Long) -> Unit,
+    onDeleteSample: (Long) -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -956,6 +973,12 @@ private fun PointDetailsScreen(
             }
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
+        ConfirmDeleteButton(
+            text = "حذف کامل نقطه",
+            title = "حذف نقطه ${point.number}؟",
+            message = "با حذف این نقطه، تمام اطلاعات وابسته در پنج شیت دیگر نیز به‌صورت دائمی حذف می‌شوند.",
+            onConfirm = onDeletePoint
+        )
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -971,64 +994,101 @@ private fun PointDetailsScreen(
             }
             item {
                 DetailSection("2. Lithology", lithology.size) {
-                    lithology.forEachIndexed { index, row ->
-                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                    lithology.forEach { row ->
                         DetailLine("Lithology", row.lithology)
                         DetailLine("Colour", row.colour)
                         DetailLine("Colour Modifier", row.colourModifier)
                         DetailLine("Contact", row.contact)
+                        ConfirmDeleteButton("حذف رکورد سنگ‌شناسی", "حذف رکورد؟", "فقط همین رکورد سنگ‌شناسی حذف می‌شود.", { onDeleteLithology(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
                     }
                 }
             }
             item {
                 DetailSection("3. MIN & ALT", minAlt.size) {
-                    minAlt.forEachIndexed { index, row ->
-                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                    minAlt.forEach { row ->
                         DetailLine("Mineralization", row.mineralization)
                         DetailLine("Alt_Weak", row.altWeak)
                         DetailLine("Alt_Modrate", row.altModerate)
                         DetailLine("Alt_Strong", row.altStrong)
+                        ConfirmDeleteButton("حذف رکورد MIN & ALT", "حذف رکورد؟", "فقط همین رکورد کانی‌سازی و دگرسانی حذف می‌شود.", { onDeleteMinAlt(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
                     }
                 }
             }
             item {
                 DetailSection("4. Structural", structural.size) {
-                    structural.forEachIndexed { index, row ->
-                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                    structural.forEach { row ->
                         DetailLine("Structure", row.structure)
                         DetailLine("Azimuth", row.azimuth)
                         DetailLine("Dip", row.dip)
                         DetailLine("DDirection", row.dipDirection)
                         DetailLine("Length (m)", row.length)
                         DetailLine("Thickness (m)", row.thickness)
+                        ConfirmDeleteButton("حذف رکورد Structural", "حذف رکورد؟", "فقط همین رکورد ساختاری حذف می‌شود.", { onDeleteStructural(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
                     }
                 }
             }
             item {
                 DetailSection("5. Fault", faults.size) {
-                    faults.forEachIndexed { index, row ->
-                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                    faults.forEach { row ->
                         DetailLine("Type_Fault", row.typeFault)
                         DetailLine("Azim_Fault", row.azimuth)
                         DetailLine("Dip_Fault", row.dip)
                         DetailLine("Dddirection_Fault", row.dipDirection)
                         DetailLine("Rake", row.rake)
+                        ConfirmDeleteButton("حذف رکورد Fault", "حذف رکورد؟", "فقط همین رکورد گسل حذف می‌شود.", { onDeleteFault(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
                     }
                 }
             }
             item {
                 DetailSection("6. SMP & DESC", samples.size) {
-                    samples.forEachIndexed { index, row ->
-                        if (index > 0) HorizontalDivider(color = Color.DarkGray)
+                    samples.forEach { row ->
                         DetailLine("Sample ID", row.sampleId)
                         DetailLine("Anlz_Typ", row.analysisType)
                         DetailLine("Prop_BH/TR", row.property)
                         DetailLine("Pic_Num", row.picNum)
                         DetailLine("Describe", row.description)
+                        ConfirmDeleteButton("حذف رکورد نمونه", "حذف رکورد نمونه؟", "فقط همین رکورد نمونه و توضیحات آن حذف می‌شود.", { onDeleteSample(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConfirmDeleteButton(
+    text: String,
+    title: String,
+    message: String,
+    onConfirm: () -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    TextButton(onClick = { showDialog = true }) {
+        Text(text, color = Color(0xFFFF8A80), fontSize = 12.sp)
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDialog = false
+                    onConfirm()
+                }) { Text("حذف", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) { Text("انصراف") }
+            },
+            containerColor = CardSurface,
+            titleContentColor = LightText,
+            textContentColor = LightText
+        )
     }
 }
 
