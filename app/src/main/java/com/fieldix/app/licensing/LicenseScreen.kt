@@ -39,8 +39,19 @@ fun LicenseScreen(
         Text("مدیریت لایسنس FIELDIX", color = LicenseGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = LicenseSurface), shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (status.isValid) "وضعیت: فعال" else "وضعیت: فعال‌سازی نشده", color = LicenseGreen, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        status.isValid -> "وضعیت: لایسنس فعال"
+                        status.isTrial -> "وضعیت: دوره آزمایشی"
+                        else -> "وضعیت: نیازمند فعال‌سازی"
+                    },
+                    color = LicenseGreen,
+                    fontWeight = FontWeight.Bold
+                )
                 Text(status.message, color = LicenseText)
+                if (status.isTrial) {
+                    Text("پایان دوره آزمایشی: ${java.text.DateFormat.getDateInstance().format(java.util.Date(status.trialEndsAt))}", color = LicenseText)
+                }
                 if (status.isValid) {
                     Text("شناسه لایسنس: ${status.licenseId}", color = LicenseText)
                     Text("ویرایش: ${status.edition}", color = LicenseText)
