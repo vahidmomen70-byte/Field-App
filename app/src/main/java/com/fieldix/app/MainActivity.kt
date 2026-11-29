@@ -407,6 +407,10 @@ private fun HomeScreen(
         }
         Button(onClick = onRecorded, modifier = Modifier.fillMaxWidth()) { Text("نقاط ثبت‌شده") }
         Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onLicense, modifier = Modifier.fillMaxWidth()) {
+            Text(licenseLabel)
+        }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onAbout, modifier = Modifier.fillMaxWidth()) {
             Text("درباره نرم‌افزار و سازنده")
         }
