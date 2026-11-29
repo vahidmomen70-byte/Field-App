@@ -31,7 +31,17 @@ object LicenseManager {
 
     // Public verification key only. Never include the private signing key in the APK or repository.
     private const val PUBLIC_KEY_PEM = """
------BEGIN PUBLIC KEY-----\nREPLACE_WITH_SIGNING_PUBLIC_KEY\n-----END PUBLIC KEY-----
+-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvaqqhDwjPlz3MUAkrLto
+o1kKnPCYi80sis0p2RMevMLZ4VDEWY9muarqt3DKkpBd+4t5LHXKxnm55CHl68j4
+qoquh6FB+0o0TWsc6kiWlV/7wucLh6yuQQHI3zVEGilRRpSYT8A+QsxOk+pMEU9O
+7Ng8YnBY+9HDGfu6/OGvFmPLbgeGPHJaIa5VtLJfxTuhnuW0tz7niI8KzXHrRZiP
+7XSB6XXDduriShtrGq1NeWTmdb3r0iAt7eF9/rzo0rmoatLTfU8cRSIVlq6fWmmY
+v03mHoT3yljKspvHpRAPfOXj/vRsk6pTCAS37ROZS+26APKNoS6aJJUOpIJvYyPp
+WFY7F9uq5s0UcbBSaa9wb7SGvvQzs9Ublo50wMD6qoB0fD+bfN+0M5RfTYYdksNq
+WMHBvC3nuyImcbg4s5SwC4MSUcuwlfy3LXBFdPm1+yEJRH8e6zG9kfB7KVwRulq8
+Aaav3fm5SzfCUyoy9elY5YV0Jr+8r0QvCl/vTWWyBlKFAgMBAAE=
+-----END PUBLIC KEY-----
     """
 
     fun getDeviceId(context: Context): String {
