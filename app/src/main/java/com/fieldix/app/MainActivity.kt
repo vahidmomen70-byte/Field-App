@@ -1,8 +1,18 @@
 package com.fieldix.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Looper
+import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
+import java.util.Locale
 
 private val Navy = Color(0xFF111820)
 private val CardSurface = Color(0xFF202D38)
@@ -201,8 +212,48 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                 InputField("X_UTM", x, { x = it }, numeric = true)
                 InputField("Y_UTM", y, { y = it }, numeric = true)
                 InputField("Z_UTM", z, { z = it }, numeric = true)
+                val gpsPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { grants ->
+                    if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+                        message = "در حال دریافت موقعیت GPS..."
+                        requestCurrentGpsLocation(context) { location, error ->
+                            if (location != null) {
+                                val utm = toWgs84Utm(location.latitude, location.longitude)
+                                x = String.format(Locale.US, "%.2f", utm.easting)
+                                y = String.format(Locale.US, "%.2f", utm.northing)
+                                z = String.format(Locale.US, "%.2f", location.altitude)
+                                val accuracyText = location.accuracy.toInt()
+                                message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${accuracyText} متر. Z ارتفاع GPS است."
+                            } else {
+                                message = error ?: "دریافت موقعیت GPS ناموفق بود."
+                            }
+                        }
+                    } else {
+                        message = "برای دریافت مختصات، مجوز موقعیت مکانی دقیق را فعال کنید."
+                    }
+                }
                 OutlinedButton(
-                    onClick = { message = "دریافت خودکار مختصات پس از نهایی‌شدن Zone و Datum سیستم مختصات فعال می‌شود." },
+                    onClick = {
+                        val fineGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (fineGranted) {
+                            message = "در حال دریافت موقعیت GPS..."
+                            requestCurrentGpsLocation(context) { location, error ->
+                                if (location != null) {
+                                    val utm = toWgs84Utm(location.latitude, location.longitude)
+                                    x = String.format(Locale.US, "%.2f", utm.easting)
+                                    y = String.format(Locale.US, "%.2f", utm.northing)
+                                    z = String.format(Locale.US, "%.2f", location.altitude)
+                                    message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر. Z ارتفاع GPS است."
+                                } else message = error ?: "دریافت موقعیت GPS ناموفق بود."
+                            }
+                        } else {
+                            gpsPermissionLauncher.launch(arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("دریافت مختصات GPS") }
                 if (message.isNotBlank()) {
@@ -287,6 +338,112 @@ private fun RecordedPointsScreen(points: List<Waypoint>, onBack: () -> Unit) {
             }
         }
     }
+}
+
+
+private data class UtmCoordinate(
+    val easting: Double, val northing: Double, val zone: Int, val hemisphere: String
+)
+
+private fun requestCurrentGpsLocation(
+    context: Context,
+    onResult: (Location?, String?) -> Unit
+) {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    try {
+        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            onResult(null, "GPS گوشی خاموش است؛ ابتدا موقعیت مکانی را روشن کنید.")
+            return
+        }
+        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            onResult(null, "مجوز موقعیت مکانی دقیق صادر نشده است.")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            manager.getCurrentLocation(
+                LocationManager.GPS_PROVIDER,
+                CancellationSignal(),
+                context.mainExecutor
+            ) { location ->
+                if (location == null) onResult(null, "موقعیت GPS دریافت نشد؛ در فضای باز دوباره تلاش کنید.")
+                else onResult(location, null)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            manager.requestSingleUpdate(
+                LocationManager.GPS_PROVIDER,
+                object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        onResult(location, null)
+                    }
+                    @Deprecated("Deprecated by Android")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+                    override fun onProviderEnabled(provider: String) = Unit
+                    override fun onProviderDisabled(provider: String) {
+                        onResult(null, "GPS گوشی خاموش شد.")
+                    }
+                },
+                Looper.getMainLooper()
+            )
+        }
+    } catch (security: SecurityException) {
+        onResult(null, "دسترسی به GPS مجاز نیست؛ مجوز موقعیت مکانی را بررسی کنید.")
+    } catch (error: Exception) {
+        onResult(null, "خطا در دریافت GPS: ${error.localizedMessage ?: "نامشخص"}")
+    }
+}
+
+private fun toWgs84Utm(latitude: Double, longitude: Double): UtmCoordinate {
+    val a = 6378137.0
+    val eccSquared = 0.0066943799901413165
+    val k0 = 0.9996
+    val latRad = Math.toRadians(latitude)
+    val lonRad = Math.toRadians(longitude)
+
+    var zone = ((longitude + 180.0) / 6.0).toInt() + 1
+    if (latitude in 56.0..64.0 && longitude in 3.0..12.0) zone = 32
+    if (latitude in 72.0..84.0) {
+        zone = when {
+            longitude in 0.0..9.0 -> 31
+            longitude in 9.0..21.0 -> 33
+            longitude in 21.0..33.0 -> 35
+            longitude in 33.0..42.0 -> 37
+            else -> zone
+        }
+    }
+    zone = zone.coerceIn(1, 60)
+
+    val lonOrigin = (zone - 1) * 6 - 180 + 3
+    val lonOriginRad = Math.toRadians(lonOrigin.toDouble())
+    val eccPrimeSquared = eccSquared / (1.0 - eccSquared)
+    val n = a / kotlin.math.sqrt(1.0 - eccSquared * kotlin.math.sin(latRad).let { it * it })
+    val t = kotlin.math.tan(latRad).let { it * it }
+    val c = eccPrimeSquared * kotlin.math.cos(latRad).let { it * it }
+    val aa = kotlin.math.cos(latRad) * (lonRad - lonOriginRad)
+
+    val m = a * (
+        (1 - eccSquared / 4 - 3 * eccSquared * eccSquared / 64 - 5 * eccSquared * eccSquared * eccSquared / 256) * latRad
+        - (3 * eccSquared / 8 + 3 * eccSquared * eccSquared / 32 + 45 * eccSquared * eccSquared * eccSquared / 1024) * kotlin.math.sin(2 * latRad)
+        + (15 * eccSquared * eccSquared / 256 + 45 * eccSquared * eccSquared * eccSquared / 1024) * kotlin.math.sin(4 * latRad)
+        - (35 * eccSquared * eccSquared * eccSquared / 3072) * kotlin.math.sin(6 * latRad)
+    )
+
+    var easting = k0 * n * (
+        aa + (1 - t + c) * aa * aa * aa / 6 +
+        (5 - 18 * t + t * t + 72 * c - 58 * eccPrimeSquared) * aa * aa * aa * aa * aa / 120
+    ) + 500000.0
+
+    var northing = k0 * (
+        m + n * kotlin.math.tan(latRad) * (
+            aa * aa / 2 +
+            (5 - t + 9 * c + 4 * c * c) * aa * aa * aa * aa / 24 +
+            (61 - 58 * t + t * t + 600 * c - 330 * eccPrimeSquared) * aa * aa * aa * aa * aa * aa / 720
+        )
+    )
+    val hemisphere = if (latitude >= 0) "N" else "S"
+    if (latitude < 0) northing += 10000000.0
+    easting = easting.coerceAtLeast(0.0)
+    return UtmCoordinate(easting, northing, zone, hemisphere)
 }
 
 private fun todayJalali(): String {
