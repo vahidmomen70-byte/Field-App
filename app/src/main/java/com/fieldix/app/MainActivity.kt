@@ -223,10 +223,17 @@ private fun FieldixApp() {
                     saveLithology(context, lithologyRecords)
                 }
             )
-            "section" -> PlaceholderScreen(
-                selected,
-                "فرم این بخش در مرحله بعد مطابق ساختار تأییدشده FIELDIX پیاده‌سازی می‌شود."
-            ) { page = "home" }
+            "section" -> if (selected == "SMP & DESC") {
+                SampleDescScreen(
+                    pointNumbers = points.map { it.number },
+                    onBack = { page = "home" }
+                )
+            } else {
+                PlaceholderScreen(
+                    selected,
+                    "فرم این بخش در مرحله بعد مطابق ساختار تأییدشده FIELDIX پیاده‌سازی می‌شود."
+                ) { page = "home" }
+            }
             else -> HomeScreen(
                 onSection = {
                     when (it) {
