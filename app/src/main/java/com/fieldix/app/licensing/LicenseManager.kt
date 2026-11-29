@@ -26,15 +26,17 @@ object LicenseManager {
     // Public verification key only. The matching private signing key must never be shipped in the app.
     private const val PUBLIC_KEY_PEM = """
 -----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnUOC9XY8Y61Dn2Pey80Z
-DXpLy6O746rr89IAL9pzw50MigM/At2A0zG/o2GARgJcYvdVFQIltAvwyD7NkTgM
-9MNikZSXhr8U+oOYgepD4CmokxTOYjuBxlZsjUbeO9llKWLHjBiZvLLHFDlGMB6s
-smRea99vp9ejTHufJhiwltMiZU0SgVHmCUkZ+BSzLFaPc0uv9uv/YFURjy2zMZFh
-f6kEKQ9Vai62HocIwMxiahzfBl1cY2nvR/qBzAylbt8hAyqw4zPKSugq/ccKYztf
-ia4QCrno8R14fAuO/G2s1HqpxaMmxzk2faxPSO4tv5s07uBLEIl6pPLWEvTeF5bk
-cQIDAQAB
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA7NAqq5uzxK6o3k8g9khO
+l02+GWOnlj9f9D/GcrRZyOjWGrhFOOf/z4zElcNRAfilDf+C1BYPMHrVWflUPQj9
+eH+LP7H7U8s3yAMkFi9zs9m8Tr5J5Hipdzwh2bRBJjn+aukC3mPPUw48ZZJxXACm
+dTt0orGGaKYdHRr6IU+pYZPF8n1v8LBmg0hfLe71LAheTfZQoreRNMi8nHZ8f+zo
+IPVkBxGO/D/epIyZxvMpsOKyPKWsxNgoim+VGAR9mzxsmTlqqL3HT/28fu7MrD/d
+usczhlikX4AGYGCHuHs0cIi0fvYfVYXfvzcBzpUjDCuuvTbjyr+lr7tQJbiKui+w
+AT6flEjU0sxdgdP3XjmoxnBfUc3D8bcRSzkUAtPQlaaTwDi+6O2zQpuk2C/45JsB
+W8d78FlRsBgk+fWG+BdnECk3iXdZz5lQQHSkuJ532eIAs4s5vE7vcmFHg7vlgU/V
+hS3jwOwl1AiXH8peRjimlms3mu6jlbGF8YEUsVjlTrqbAgMBAAE=
 -----END PUBLIC KEY-----
-"""
+    """
 
     fun getDeviceId(context: Context): String {
         val androidId = Settings.Secure.getString(
