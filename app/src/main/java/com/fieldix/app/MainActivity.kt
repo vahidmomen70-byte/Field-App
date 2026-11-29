@@ -47,6 +47,8 @@ import com.fieldix.app.data.StructuralEntity
 import com.fieldix.app.data.FaultEntity
 import com.fieldix.app.data.SampleDescEntity
 import com.fieldix.app.data.migrateLegacyFieldData
+import com.fieldix.app.licensing.LicenseManager
+import com.fieldix.app.licensing.LicenseScreen
 
 private val Navy = Color(0xFF111820)
 private val CardSurface = Color(0xFF202D38)
@@ -183,6 +185,7 @@ private fun FieldixApp() {
     val database = remember(context) { FieldixDatabase.getInstance(context) }
     val dao = remember(database) { database.fieldixDao() }
     val scope = rememberCoroutineScope()
+    var licenseStatus by remember { mutableStateOf(LicenseManager.getStatus(context)) }
 
     LaunchedEffect(database) {
         migrateLegacyFieldData(context, database)
@@ -214,6 +217,15 @@ private fun FieldixApp() {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
             "about" -> AboutScreen { page = "home" }
+            "license" -> LicenseScreen(
+                status = licenseStatus,
+                onActivate = { code ->
+                    val result = LicenseManager.activate(context, code)
+                    licenseStatus = LicenseManager.getStatus(context)
+                    result
+                },
+                onBack = { page = "home" }
+            )
             "recorded" -> RecordedPointsScreen(
                 points = points,
                 onBack = { page = "home" },
@@ -340,7 +352,9 @@ private fun FieldixApp() {
                     }
                 },
                 onRecorded = { page = "recorded" },
-                onAbout = { page = "about" }
+                onAbout = { page = "about" },
+                onLicense = { page = "license" },
+                licenseLabel = if (licenseStatus.isValid) "لایسنس فعال" else "مدیریت لایسنس"
             )
         }
     }
@@ -362,7 +376,8 @@ private fun savePoints(context: Context, points: List<Waypoint>) {
 
 @Composable
 private fun HomeScreen(
-    onSection: (String) -> Unit, onRecorded: () -> Unit, onAbout: () -> Unit
+    onSection: (String) -> Unit, onRecorded: () -> Unit, onAbout: () -> Unit,
+    onLicense: () -> Unit, licenseLabel: String
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
         Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
