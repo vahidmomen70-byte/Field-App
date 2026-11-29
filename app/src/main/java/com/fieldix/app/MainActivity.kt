@@ -45,6 +45,7 @@ private val LightText = Color(0xFFF2F5F7)
 private const val PREFS = "fieldix_local_data"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
+private const val MIN_ALT_KEY = "min_alt_records"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +89,26 @@ private fun saveLithology(context: Context, records: List<LithologyRecord>) {
         .edit().putStringSet(LITHOLOGY_KEY, records.map { it.encode() }.toSet()).apply()
 }
 
+private data class MinAltRecord(
+    val waypoint: String, val mineralization: String,
+    val altWeak: String, val altModerate: String, val altStrong: String
+) {
+    fun encode() = listOf(waypoint, mineralization, altWeak, altModerate, altStrong).joinToString("|")
+}
+
+private fun loadMinAlt(context: Context): List<MinAltRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(MIN_ALT_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 5) MinAltRecord(p[0], p[1], p[2], p[3], p[4]) else null
+        } ?: emptyList()
+
+private fun saveMinAlt(context: Context, records: List<MinAltRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(MIN_ALT_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
 private data class Waypoint(
     val number: String, val date: String, val geologist: String,
     val profile: String, val x: String, val y: String, val z: String
@@ -109,6 +130,7 @@ private fun FieldixApp() {
     val context = LocalContext.current
     var points by remember { mutableStateOf(loadPoints(context)) }
     var lithologyRecords by remember { mutableStateOf(loadLithology(context)) }
+    var minAltRecords by remember { mutableStateOf(loadMinAlt(context)) }
 
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
@@ -119,6 +141,15 @@ private fun FieldixApp() {
                 onSaved = { point ->
                     points = points + point
                     savePoints(context, points)
+                }
+            )
+            "minalt" -> MinAltScreen(
+                points = points,
+                records = minAltRecords,
+                onBack = { page = "home" },
+                onSaved = { record ->
+                    minAltRecords = minAltRecords + record
+                    saveMinAlt(context, minAltRecords)
                 }
             )
             "lithology" -> LithologyScreen(
@@ -139,6 +170,7 @@ private fun FieldixApp() {
                     when (it) {
                         "WP & CS" -> page = "wp"
                         "Lithology" -> page = "lithology"
+                        "MIN & ALT" -> page = "minalt"
                         else -> { selected = it; page = "section" }
                     }
                 },
@@ -392,6 +424,84 @@ private fun LithologyScreen(
                         if (record.colour.isNotBlank()) Text("Colour: ${record.colour}", color = LightText)
                         if (record.colourModifier.isNotBlank()) Text("Colour Modifier: ${record.colourModifier}", color = LightText)
                         if (record.contact.isNotBlank()) Text("Contact: ${record.contact}", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MinAltScreen(
+    points: List<Waypoint>,
+    records: List<MinAltRecord>,
+    onBack: () -> Unit,
+    onSaved: (MinAltRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var mineralization by rememberSaveable { mutableStateOf("") }
+    var altWeak by rememberSaveable { mutableStateOf("") }
+    var altModerate by rememberSaveable { mutableStateOf("") }
+    var altStrong by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MIN & ALT", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت کانی‌سازی و دگرسانی برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) {
+            Text("برای اتصال اطلاعات، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                Text("کانی‌سازی", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Mineralization", mineralization, { mineralization = it })
+                Spacer(Modifier.height(4.dp))
+                Text("دگرسانی", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Alt_Weak", altWeak, { altWeak = it })
+                InputField("Alt_Modrate", altModerate, { altModerate = it })
+                InputField("Alt_Strong", altStrong, { altStrong = it })
+                Text(
+                    "ورود دستی فعال است؛ پیشنهادهای خودکار نام کامل و مخفف پس از اتصال فایل مرجع USGS.xlsx فعال می‌شوند.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
+                        if (normalized == null || points.none { it.number == normalized }) {
+                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        } else if (listOf(mineralization, altWeak, altModerate, altStrong).all { it.isBlank() }) {
+                            message = "حداقل یکی از فیلدهای کانی‌سازی یا دگرسانی را وارد کنید."
+                        } else {
+                            onSaved(MinAltRecord(
+                                normalized, mineralization.trim(), altWeak.trim(),
+                                altModerate.trim(), altStrong.trim()
+                            ))
+                            mineralization = ""; altWeak = ""; altModerate = ""; altStrong = ""
+                            message = "اطلاعات MIN & ALT نقطه $normalized ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("ذخیره اطلاعات MIN & ALT") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        if (record.mineralization.isNotBlank()) Text("Mineralization: ${record.mineralization}", color = LightText)
+                        if (record.altWeak.isNotBlank()) Text("Alt_Weak: ${record.altWeak}", color = LightText)
+                        if (record.altModerate.isNotBlank()) Text("Alt_Modrate: ${record.altModerate}", color = LightText)
+                        if (record.altStrong.isNotBlank()) Text("Alt_Strong: ${record.altStrong}", color = LightText)
                     }
                 }
             }
