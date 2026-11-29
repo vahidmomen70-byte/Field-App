@@ -47,6 +47,7 @@ private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
 private const val MIN_ALT_KEY = "min_alt_records"
 private const val STRUCTURAL_KEY = "structural_records"
+private const val FAULT_KEY = "fault_records"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,6 +131,26 @@ private fun saveStructural(context: Context, records: List<StructuralRecord>) {
         .edit().putStringSet(STRUCTURAL_KEY, records.map { it.encode() }.toSet()).apply()
 }
 
+private data class FaultRecord(
+    val waypoint: String, val typeFault: String, val azimuth: String,
+    val dip: String, val dipDirection: String, val rake: String
+) {
+    fun encode() = listOf(waypoint, typeFault, azimuth, dip, dipDirection, rake).joinToString("|")
+}
+
+private fun loadFaults(context: Context): List<FaultRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(FAULT_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 6) FaultRecord(p[0], p[1], p[2], p[3], p[4], p[5]) else null
+        } ?: emptyList()
+
+private fun saveFaults(context: Context, records: List<FaultRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(FAULT_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
 private data class Waypoint(
     val number: String, val date: String, val geologist: String,
     val profile: String, val x: String, val y: String, val z: String
@@ -153,6 +174,7 @@ private fun FieldixApp() {
     var lithologyRecords by remember { mutableStateOf(loadLithology(context)) }
     var minAltRecords by remember { mutableStateOf(loadMinAlt(context)) }
     var structuralRecords by remember { mutableStateOf(loadStructural(context)) }
+    var faultRecords by remember { mutableStateOf(loadFaults(context)) }
 
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
@@ -163,6 +185,15 @@ private fun FieldixApp() {
                 onSaved = { point ->
                     points = points + point
                     savePoints(context, points)
+                }
+            )
+            "fault" -> FaultScreen(
+                points = points,
+                records = faultRecords,
+                onBack = { page = "home" },
+                onSaved = { record ->
+                    faultRecords = faultRecords + record
+                    saveFaults(context, faultRecords)
                 }
             )
             "structural" -> StructuralScreen(
@@ -203,6 +234,7 @@ private fun FieldixApp() {
                         "Lithology" -> page = "lithology"
                         "MIN & ALT" -> page = "minalt"
                         "Structural" -> page = "structural"
+                        "Fault" -> page = "fault"
                         else -> { selected = it; page = "section" }
                     }
                 },
@@ -464,6 +496,92 @@ private fun LithologyScreen(
 }
 
 
+
+
+@Composable
+private fun FaultScreen(
+    points: List<Waypoint>,
+    records: List<FaultRecord>,
+    onBack: () -> Unit,
+    onSaved: (FaultRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var typeFault by rememberSaveable { mutableStateOf("") }
+    var azimuth by rememberSaveable { mutableStateOf("") }
+    var dip by rememberSaveable { mutableStateOf("") }
+    var dipDirection by rememberSaveable { mutableStateOf("") }
+    var rake by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    fun angle(raw: String, min: Int, max: Int, width: Int): String? {
+        val n = raw.trim().toIntOrNull() ?: return null
+        if (n !in min..max) return null
+        return n.toString().padStart(width, '0')
+    }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Fault", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت مشخصات گسل برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) Text("برای ثبت اطلاعات گسل، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                InputField("Type_Fault", typeFault, { typeFault = it })
+                Text("جهت و شیب گسل", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Azim_Fault (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                InputField("Dip_Fault (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
+                InputField("Dddirection_Fault (000–360)", dipDirection, { dipDirection = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
+                Text(
+                    "Type_Fault در نسخه نهایی فقط از انواع گسل موجود در Structure-Type پیشنهاد می‌شود؛ ورود دستی فعلاً فعال است.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
+                        val az = angle(azimuth, 0, 360, 3)
+                        val dp = angle(dip, 0, 90, 2)
+                        val dd = angle(dipDirection, 0, 360, 3)
+                        val rk = rake.trim().toIntOrNull()
+                        if (normalized == null || points.none { it.number == normalized }) {
+                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        } else if (typeFault.isBlank()) {
+                            message = "نوع گسل را وارد کنید."
+                        } else if (az == null || dp == null || dd == null) {
+                            message = "Azim_Fault و Dddirection_Fault باید 000 تا 360 و Dip_Fault باید 00 تا 90 درجه باشد."
+                        } else if (rk == null || rk !in -90..90) {
+                            message = "Rake باید عدد صحیحی بین 90- تا 90+ درجه باشد."
+                        } else {
+                            onSaved(FaultRecord(normalized, typeFault.trim(), az, dp, dd, rk.toString()))
+                            typeFault = ""; azimuth = ""; dip = ""; dipDirection = ""; rake = ""
+                            message = "اطلاعات گسل نقطه $normalized ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("ذخیره اطلاعات Fault") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text("Type_Fault: ${record.typeFault}", color = LightText)
+                        Text("Azim_Fault: ${record.azimuth}  |  Dip_Fault: ${record.dip}", color = LightText)
+                        Text("Dddirection_Fault: ${record.dipDirection}  |  Rake: ${record.rake}", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun StructuralScreen(
