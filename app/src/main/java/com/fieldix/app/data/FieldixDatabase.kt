@@ -157,6 +157,9 @@ interface FieldixDao {
     @Insert
     suspend fun insertLithology(record: LithologyEntity): Long
 
+    @Query("DELETE FROM lithology_records WHERE id = :id")
+    suspend fun deleteLithology(id: Long)
+
     @Update
     suspend fun updateLithology(record: LithologyEntity)
 
@@ -168,6 +171,9 @@ interface FieldixDao {
 
     @Insert
     suspend fun insertMinAlt(record: MinAltEntity): Long
+
+    @Query("DELETE FROM min_alt_records WHERE id = :id")
+    suspend fun deleteMinAlt(id: Long)
 
     @Update
     suspend fun updateMinAlt(record: MinAltEntity)
@@ -181,6 +187,9 @@ interface FieldixDao {
     @Insert
     suspend fun insertStructural(record: StructuralEntity): Long
 
+    @Query("DELETE FROM structural_records WHERE id = :id")
+    suspend fun deleteStructural(id: Long)
+
     @Update
     suspend fun updateStructural(record: StructuralEntity)
 
@@ -193,6 +202,9 @@ interface FieldixDao {
     @Insert
     suspend fun insertFault(record: FaultEntity): Long
 
+    @Query("DELETE FROM fault_records WHERE id = :id")
+    suspend fun deleteFault(id: Long)
+
     @Update
     suspend fun updateFault(record: FaultEntity)
 
@@ -204,6 +216,9 @@ interface FieldixDao {
 
     @Insert
     suspend fun insertSampleDesc(record: SampleDescEntity): Long
+
+    @Query("DELETE FROM sample_desc_records WHERE id = :id")
+    suspend fun deleteSampleDesc(id: Long)
 
     @Update
     suspend fun updateSampleDesc(record: SampleDescEntity)
