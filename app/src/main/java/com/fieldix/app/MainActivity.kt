@@ -160,12 +160,18 @@ private fun HomeScreen(
 private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val workDate = remember { todayJalali() }
+    val sameWorkDay = prefs.getString("work_date", "") == workDate
     var number by rememberSaveable {
         mutableStateOf(prefs.getInt("next_wpt", 1).toString().padStart(3, '0'))
     }
-    var date by rememberSaveable { mutableStateOf(todayJalali()) }
-    var geologist by rememberSaveable { mutableStateOf(prefs.getString("geologist", "") ?: "") }
-    var profile by rememberSaveable { mutableStateOf(prefs.getString("profile_no", "") ?: "") }
+    var date by rememberSaveable { mutableStateOf(workDate) }
+    var geologist by rememberSaveable {
+        mutableStateOf(if (sameWorkDay) prefs.getString("geologist", "") ?: "" else "")
+    }
+    var profile by rememberSaveable {
+        mutableStateOf(if (sameWorkDay) prefs.getString("profile_no", "") ?: "" else "")
+    }
     var x by rememberSaveable { mutableStateOf("") }
     var y by rememberSaveable { mutableStateOf("") }
     var z by rememberSaveable { mutableStateOf("") }
@@ -215,6 +221,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                             )
                             onSaved(point)
                             prefs.edit()
+                                .putString("work_date", workDate)
                                 .putString("geologist", geologist.trim())
                                 .putString("profile_no", profile.trim())
                                 .putInt("next_wpt", pointNo + 1)
