@@ -896,6 +896,38 @@ private fun MinAltScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun AccordionSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(13.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, color = MineralGreen, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Icon(
+                    imageVector = if (expanded) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "بستن بخش" else "باز کردن بخش",
+                    tint = MineralGreen
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+                content()
+            }
+        }
+    }
+}
+
+@Composable
 private fun UnifiedPointEntryScreen(
     points: List<Waypoint>,
     onBack: () -> Unit,
@@ -951,6 +983,7 @@ private fun UnifiedPointEntryScreen(
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var propertyExpanded by remember { mutableStateOf(false) }
+    var expandedSection by rememberSaveable { mutableIntStateOf(1) }
 
     fun normalizeAngle(raw: String, min: Int, max: Int, width: Int): String? {
         if (raw.isBlank()) return ""
@@ -1010,9 +1043,8 @@ private fun UnifiedPointEntryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text("1. WP & CS | اطلاعات نقطه", color = MineralGreen, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
                         InputField("Date (شمسی)", date, { date = it })
                         InputField("Geologist", geologist, { geologist = it })
@@ -1035,9 +1067,8 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                AccordionSection(title = "2. Lithology | سنگ‌شناسی", expanded = expandedSection == 2, onToggle = { expandedSection = if (expandedSection == 2) 0 else 2 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text("2. Lithology | سنگ‌شناسی", color = MineralGreen, fontWeight = FontWeight.Bold)
                         InputField("Lithology", lithology, { lithology = it })
                         InputField("Colour", colour, { colour = it })
                         InputField("Colour Modifier", colourModifier, { colourModifier = it })
@@ -1046,9 +1077,8 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text("3. MIN & ALT | کانی‌سازی و دگرسانی", color = MineralGreen, fontWeight = FontWeight.Bold)
                         InputField("Altration", alteration, { alteration = it })
                         InputField("Weak", weak, { weak = it })
                         InputField("Moderate", moderate, { moderate = it })
@@ -1058,9 +1088,8 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                AccordionSection(title = "4. Structural | اطلاعات ساختاری", expanded = expandedSection == 4, onToggle = { expandedSection = if (expandedSection == 4) 0 else 4 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text("4. Structural | اطلاعات ساختاری", color = MineralGreen, fontWeight = FontWeight.Bold)
                         InputField("Structur", structure, { structure = it })
                         InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3) }, numeric = true)
                         InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
@@ -1071,9 +1100,8 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                AccordionSection(title = "5. Fault | اطلاعات گسل", expanded = expandedSection == 5, onToggle = { expandedSection = if (expandedSection == 5) 0 else 5 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text("5. Fault | اطلاعات گسل", color = MineralGreen, fontWeight = FontWeight.Bold)
                         InputField("Type_Fault", typeFault, { typeFault = it })
                         InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true)
                         InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
@@ -1083,9 +1111,8 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                AccordionSection(title = "6. SMP & DESC | نمونه و توضیحات", expanded = expandedSection == 6, onToggle = { expandedSection = if (expandedSection == 6) 0 else 6 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Text("6. SMP & DESC | نمونه و توضیحات", color = MineralGreen, fontWeight = FontWeight.Bold)
                         InputField("Anlz", anlz, { anlz = it })
                         InputField("Anlz_Typ", anlzTyp, { anlzTyp = it })
                         InputField("Index_mine", indexMine, { indexMine = it })
