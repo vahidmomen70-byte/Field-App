@@ -14,6 +14,27 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    signingConfigs {
+        val ks = System.getenv("FIELDIX_KEYSTORE_FILE")
+        val sp = System.getenv("FIELDIX_STORE_PASSWORD")
+        val alias = System.getenv("FIELDIX_KEY_ALIAS")
+        val kp = System.getenv("FIELDIX_KEY_PASSWORD")
+        if (!ks.isNullOrBlank() && !sp.isNullOrBlank() && !alias.isNullOrBlank() && !kp.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(ks)
+                storePassword = sp
+                keyAlias = alias
+                keyPassword = kp
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,6 +49,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
