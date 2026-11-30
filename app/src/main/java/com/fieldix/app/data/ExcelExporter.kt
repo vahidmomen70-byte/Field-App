@@ -9,9 +9,8 @@ import jxl.write.WritableSheet
 import jxl.write.WritableWorkbook
 
 /**
- * Exports all six FIELDIX data tables to a real BIFF8 .xls workbook.
- * Every value is written as text to preserve identifiers, leading zeroes,
- * Jalali dates and the exact contents entered in the field.
+ * Exports the unified FIELDIX table: exactly one worksheet and one row per WPT_NO.
+ * FID and Id remain in the workbook although they are not shown in the entry UI.
  */
 suspend fun exportFieldixXls(
     context: Context,
@@ -25,48 +24,29 @@ suspend fun exportFieldixXls(
     try {
         val settings = WorkbookSettings().apply { setEncoding("UTF-8") }
         workbook = Workbook.createWorkbook(output, settings)
+        val records = dao.getAllFieldPoints()
+        val sheet = workbook.createSheet("FIELDIX", 0)
 
-        val waypoints = dao.getWaypoints()
-        val lithology = dao.getAllLithology()
-        val minAlt = dao.getAllMinAlt()
-        val structural = dao.getAllStructural()
-        val faults = dao.getAllFaults()
-        val samples = dao.getAllSampleDesc()
+        writeRow(sheet, 0, listOf(
+            "index", "FID", "Id", "WPT_NO", "Date", "Geologist", "Profile_No",
+            "X_UTM", "Y_UTM", "Z_UTM", "Lithology", "colour", "colour Modifier",
+            "Contact", "Altration", "Weak", "Moderate", "Strong", "Mineral",
+            "Structur", "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
+            "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault",
+            "Anlz", "Anlz_Typ", "Index_mine", "Prop_BH/TR", "Pic_Num", "Describe"
+        ))
 
-        val wpSheet = workbook.createSheet("WP & CS", 0)
-        writeRow(wpSheet, 0, listOf("FID", "WPT_NO", "Date", "Geologist", "Profile_No", "X_UTM", "Y_UTM", "Z_UTM"))
-        waypoints.forEachIndexed { index, row ->
-            writeRow(wpSheet, index + 1, listOf("", row.wptNo, row.date, row.geologist, row.profileNo, row.xUtm, row.yUtm, row.zUtm))
-        }
-
-        val lithSheet = workbook.createSheet("Lithology", 1)
-        writeRow(lithSheet, 0, listOf("Lithology", "Colour", "Colour Modifier", "Contact"))
-        lithology.forEachIndexed { index, row ->
-            writeRow(lithSheet, index + 1, listOf(row.lithology, row.colour, row.colourModifier, row.contact))
-        }
-
-        val minSheet = workbook.createSheet("MIN & ALT", 2)
-        writeRow(minSheet, 0, listOf("Mineralization", "Alt_Weak", "Alt_Modrate", "Alt_Strong"))
-        minAlt.forEachIndexed { index, row ->
-            writeRow(minSheet, index + 1, listOf(row.mineralization, row.altWeak, row.altModerate, row.altStrong))
-        }
-
-        val structuralSheet = workbook.createSheet("Structural", 3)
-        writeRow(structuralSheet, 0, listOf("Structure", "Azimuth", "Dip", "DDirection", "Length", "Thickness"))
-        structural.forEachIndexed { index, row ->
-            writeRow(structuralSheet, index + 1, listOf(row.structure, row.azimuth, row.dip, row.dipDirection, row.length, row.thickness))
-        }
-
-        val faultSheet = workbook.createSheet("Fault", 4)
-        writeRow(faultSheet, 0, listOf("Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault", "Rake"))
-        faults.forEachIndexed { index, row ->
-            writeRow(faultSheet, index + 1, listOf(row.typeFault, row.azimuth, row.dip, row.dipDirection, row.rake))
-        }
-
-        val sampleSheet = workbook.createSheet("SMP & DESC", 5)
-        writeRow(sampleSheet, 0, listOf("Sample ID", "Anlz_Typ", "Prop_BH/TR", "Pic_Num", "Describe"))
-        samples.forEachIndexed { index, row ->
-            writeRow(sampleSheet, index + 1, listOf(row.sampleId, row.analysisType, row.property, row.picNum, row.description))
+        records.forEachIndexed { index, row ->
+            writeRow(sheet, index + 1, listOf(
+                (index + 1).toString(), row.fid, row.id.toString(), row.wptNo,
+                row.date, row.geologist, row.profileNo, row.xUtm, row.yUtm, row.zUtm,
+                row.lithology, row.colour, row.colourModifier, row.contact,
+                row.alteration, row.weak, row.moderate, row.strong, row.mineral,
+                row.structure, row.azimuth, row.dip, row.dipDirection, row.length,
+                row.thickness, row.typeFault, row.faultAzimuth, row.faultDip,
+                row.faultDipDirection, row.anlz, row.anlzTyp, row.indexMine,
+                row.propBhTr, row.picNum, row.description
+            ))
         }
 
         workbook.write()
