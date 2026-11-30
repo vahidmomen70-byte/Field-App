@@ -18,7 +18,12 @@ def b64url(data: bytes) -> str:
 def main():
     parser = argparse.ArgumentParser(description="Issue an offline FIELDIX activation code")
     parser.add_argument("--private-key", required=True, help="Path to FIELDIX_PRIVATE_SIGNING_KEY.pem")
-    parser.add_argument("--device-id", required=True, help="Device ID shown in FIELDIX > License")
+    parser.add_argument(
+        "--device-id",
+        action="append",
+        required=True,
+        help="Authorized device ID; repeat this option for each device in a multi-device license",
+    )
     parser.add_argument("--edition", default="Standard", help="License edition label")
     parser.add_argument("--license-id", default=None, help="Optional license ID")
     group = parser.add_mutually_exclusive_group(required=True)
@@ -29,18 +34,27 @@ def main():
     if args.expires_days is not None and args.expires_days < 1:
         parser.error("--expires-days must be at least 1")
 
+    device_ids = list(dict.fromkeys(value.strip() for value in args.device_id if value.strip()))
+    if not device_ids:
+        parser.error("Provide at least one non-empty --device-id")
+    if len(device_ids) != len(args.device_id):
+        parser.error("Device IDs must not be empty")
+
     now = datetime.now(timezone.utc)
     expires_at = 0 if args.perpetual else int((now + timedelta(days=args.expires_days)).timestamp() * 1000)
     payload = {
         "product": "FIELDIX",
         "licenseId": args.license_id or f"FX-{uuid.uuid4().hex[:12].upper()}",
         "edition": args.edition,
-        "deviceId": args.device_id,
+        "deviceIds": device_ids,
         "issuedAt": int(now.timestamp() * 1000),
         "expiresAt": expires_at,
     }
-    payload_segment = b64url(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    # Keep the legacy field for one-device licenses so older app builds can still read them.
+    if len(device_ids) == 1:
+        payload["deviceId"] = device_ids[0]
 
+    payload_segment = b64url(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
     key_data = Path(args.private_key).read_bytes()
     private_key = serialization.load_pem_private_key(key_data, password=None)
     signature = private_key.sign(
