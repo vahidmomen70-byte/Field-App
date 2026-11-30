@@ -1038,10 +1038,10 @@ private fun UnifiedPointEntryScreen(
             xUtm = r.xUtm; yUtm = r.yUtm; zUtm = r.zUtm
             lithology = r.lithology; colour = r.colour; colourModifier = r.colourModifier; contact = r.contact
             alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
-            structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = r.dipDirection
+            structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = derivedDipDirection(r.azimuth)
             length = r.length; thickness = r.thickness
             typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
-            faultDipDirection = r.faultDipDirection; rake = r.rake
+            faultDipDirection = derivedDipDirection(r.faultAzimuth); rake = r.rake
             anlz = r.anlz; anlzTyp = r.anlzTyp; propBhTr = r.propBhTr; description = r.description
         }
     }
@@ -1323,6 +1323,7 @@ private fun derivedDipDirection(rawAzimuth: String): String {
     return ((value + 90) % 360).toString().padStart(3, '0')
 }
 
+@Composable
 private fun ReadOnlyInputField(label: String, value: String) {
     OutlinedTextField(
         value = value, onValueChange = {}, readOnly = true,
