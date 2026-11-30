@@ -598,6 +598,7 @@ suspend fun migrateLegacyFieldData(context: Context, database: FieldixDatabase) 
                     faultAzimuth = fault?.azimuth.orEmpty(),
                     faultDip = fault?.dip.orEmpty(),
                     faultDipDirection = fault?.dipDirection.orEmpty(),
+                    rake = fault?.rake.orEmpty(),
                     anlz = sample?.sampleId.orEmpty(),
                     anlzTyp = sample?.analysisType.orEmpty(),
                     propBhTr = sample?.property.orEmpty(),
