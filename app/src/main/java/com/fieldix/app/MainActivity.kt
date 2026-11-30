@@ -1472,11 +1472,10 @@ private fun UnifiedPointDetailsScreen(
             }
             item {
                 DetailSection("3. MIN & ALT", if (listOf(record.alteration, record.weak, record.moderate, record.strong, record.mineral).any { it.isNotBlank() }) 1 else 0) {
-                    DetailLine("Altration", record.alteration)
-                    DetailLine("Weak", record.weak)
-                    DetailLine("Moderate", record.moderate)
-                    DetailLine("Strong", record.strong)
-                    DetailLine("Mineral", record.mineral)
+                    DetailLine("Mineralization", record.mineral)
+                    DetailLine("Alt_Weak", record.weak)
+                    DetailLine("Alt_Modrate", record.moderate)
+                    DetailLine("Alt_Strong", record.strong)
                 }
             }
             item {
