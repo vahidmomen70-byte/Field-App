@@ -308,7 +308,7 @@ private fun FieldixApp() {
             }
             "entry" -> UnifiedPointEntryScreen(
                 points = points,
-                previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.filter { it.isNotBlank() }.distinct().take(8),
+                previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.firstOrNull { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
                 initialRecord = null,
                 onBack = { page = "home" },
                 onSave = { record ->
@@ -324,7 +324,7 @@ private fun FieldixApp() {
                 if (existing == null) PlaceholderScreen("ویرایش نقطه", "اطلاعات نقطه پیدا نشد.") { page = "recorded" }
                 else UnifiedPointEntryScreen(
                     points = points,
-                    previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.filter { it.isNotBlank() }.distinct().take(8),
+                    previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.firstOrNull { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
                     initialRecord = existing,
                     onBack = { page = "recorded" },
                     onSave = { updated -> dao.upsertFieldPoint(updated.copy(id = existing.id, fid = existing.fid)) }
@@ -1176,7 +1176,7 @@ private fun UnifiedPointEntryScreen(
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         InputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
-                            Text("پیشنهاد از نمونه‌های قبلی", color = SecondaryText, fontSize = 11.sp)
+                            Text("آخرین Sample ID ثبت‌شده", color = SecondaryText, fontSize = 11.sp)
                             previousSampleIds.forEach { sampleSuggestion ->
                                 TextButton(onClick = { anlz = sampleSuggestion }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                                     Text(sampleSuggestion, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 12.sp)
@@ -1325,7 +1325,7 @@ private fun derivedDipDirection(rawAzimuth: String): String {
 private fun ReadOnlyInputField(label: String, value: String) {
     OutlinedTextField(
         value = value, onValueChange = {}, readOnly = true,
-        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen)
     )
@@ -1339,7 +1339,7 @@ private fun InputField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
