@@ -3,6 +3,7 @@ package com.fieldix.app.data
 import android.content.Context
 import android.util.Base64
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -160,7 +161,7 @@ data class FieldPointEntity(
     val faultAzimuth: String = "",
     val faultDip: String = "",
     val faultDipDirection: String = "",
-    val rake: String = "",
+    @ColumnInfo(defaultValue = "''") val rake: String = "",
     val anlz: String = "",
     val anlzTyp: String = "",
     val indexMine: String = "",
@@ -393,7 +394,6 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     faultAzimuth TEXT NOT NULL,
     faultDip TEXT NOT NULL,
     faultDipDirection TEXT NOT NULL,
-    rake TEXT NOT NULL,
     anlz TEXT NOT NULL,
     anlzTyp TEXT NOT NULL,
     indexMine TEXT NOT NULL,
@@ -402,7 +402,7 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     description TEXT NOT NULL
 )""")
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_field_points_wptNo ON field_points(wptNo)")
-        db.execSQL("""INSERT OR IGNORE INTO field_points (fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm, lithology, colour, colourModifier, contact, alteration, weak, moderate, strong, mineral, structure, azimuth, dip, dipDirection, length, thickness, typeFault, faultAzimuth, faultDip, faultDipDirection, rake, anlz, anlzTyp, indexMine, propBhTr, picNum, description)
+        db.execSQL("""INSERT OR IGNORE INTO field_points (fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm, lithology, colour, colourModifier, contact, alteration, weak, moderate, strong, mineral, structure, azimuth, dip, dipDirection, length, thickness, typeFault, faultAzimuth, faultDip, faultDipDirection, anlz, anlzTyp, indexMine, propBhTr, picNum, description)
             SELECT '',
                    w.wptNo,
                    w.date,
@@ -430,7 +430,6 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
                    COALESCE((SELECT azimuth FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT dip FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT dipDirection FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
-                   COALESCE((SELECT rake FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT sampleId FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT analysisType FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    '',
@@ -438,6 +437,18 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
                    COALESCE((SELECT picNum FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT description FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), '')
             FROM waypoints AS w""")
+    }
+}
+
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE field_points ADD COLUMN rake TEXT NOT NULL DEFAULT ''")
+        db.execSQL("""UPDATE field_points
+            SET rake = COALESCE((
+                SELECT rake FROM fault_records
+                WHERE waypointNo = field_points.wptNo
+                ORDER BY id LIMIT 1
+            ), '')""")
     }
 }
 
@@ -452,7 +463,7 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
         MigrationStateEntity::class,
         FieldPointEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class FieldixDatabase : RoomDatabase() {
@@ -467,7 +478,7 @@ abstract class FieldixDatabase : RoomDatabase() {
                     context.applicationContext,
                     FieldixDatabase::class.java,
                     "fieldix_local.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
