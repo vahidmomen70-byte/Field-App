@@ -394,7 +394,7 @@ private fun HomeScreen(
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
         Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = SecondaryText, fontSize = 13.sp)
+        Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = MenuText, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
         if (draftWaypoint != null) {
             Card(colors = CardDefaults.cardColors(containerColor = MenuCardSurface)) {
