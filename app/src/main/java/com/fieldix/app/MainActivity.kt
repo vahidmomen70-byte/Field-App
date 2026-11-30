@@ -920,10 +920,11 @@ private fun AccordionSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(title, color = MineralGreen, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Icon(
-                    imageVector = if (expanded) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "بستن بخش" else "باز کردن بخش",
-                    tint = MineralGreen
+                Text(
+                    text = if (expanded) "⌃" else "⌄",
+                    color = MineralGreen,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             if (expanded) {
@@ -934,6 +935,7 @@ private fun AccordionSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UnifiedPointEntryScreen(
     points: List<Waypoint>,
