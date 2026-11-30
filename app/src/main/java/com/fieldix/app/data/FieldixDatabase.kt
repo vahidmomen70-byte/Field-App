@@ -164,7 +164,6 @@ data class FieldPointEntity(
     @ColumnInfo(defaultValue = "''") val rake: String = "",
     val anlz: String = "",
     val anlzTyp: String = "",
-    val indexMine: String = "",
     val propBhTr: String = "",
     val picNum: String = "",
     val description: String = ""
@@ -452,6 +451,42 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+private val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS field_points_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            fid TEXT NOT NULL, wptNo TEXT NOT NULL, date TEXT NOT NULL,
+            geologist TEXT NOT NULL, profileNo TEXT NOT NULL,
+            xUtm TEXT NOT NULL, yUtm TEXT NOT NULL, zUtm TEXT NOT NULL,
+            lithology TEXT NOT NULL, colour TEXT NOT NULL, colourModifier TEXT NOT NULL,
+            contact TEXT NOT NULL, alteration TEXT NOT NULL, weak TEXT NOT NULL,
+            moderate TEXT NOT NULL, strong TEXT NOT NULL, mineral TEXT NOT NULL,
+            structure TEXT NOT NULL, azimuth TEXT NOT NULL, dip TEXT NOT NULL,
+            dipDirection TEXT NOT NULL, length TEXT NOT NULL, thickness TEXT NOT NULL,
+            typeFault TEXT NOT NULL, faultAzimuth TEXT NOT NULL, faultDip TEXT NOT NULL,
+            faultDipDirection TEXT NOT NULL, rake TEXT NOT NULL DEFAULT '',
+            anlz TEXT NOT NULL, anlzTyp TEXT NOT NULL, propBhTr TEXT NOT NULL,
+            picNum TEXT NOT NULL, description TEXT NOT NULL
+        )""")
+        db.execSQL("""INSERT INTO field_points_new (
+            id, fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm,
+            lithology, colour, colourModifier, contact, alteration, weak, moderate,
+            strong, mineral, structure, azimuth, dip, dipDirection, length, thickness,
+            typeFault, faultAzimuth, faultDip, faultDipDirection, rake,
+            anlz, anlzTyp, propBhTr, picNum, description
+        ) SELECT
+            id, fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm,
+            lithology, colour, colourModifier, contact, alteration, weak, moderate,
+            strong, mineral, structure, azimuth, dip, dipDirection, length, thickness,
+            typeFault, faultAzimuth, faultDip, faultDipDirection, rake,
+            anlz, anlzTyp, propBhTr, picNum, description
+        FROM field_points""")
+        db.execSQL("DROP TABLE field_points")
+        db.execSQL("ALTER TABLE field_points_new RENAME TO field_points")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_field_points_wptNo ON field_points(wptNo)")
+    }
+}
+
 @Database(
     entities = [
         WaypointEntity::class,
@@ -463,7 +498,7 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
         MigrationStateEntity::class,
         FieldPointEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class FieldixDatabase : RoomDatabase() {
@@ -478,7 +513,7 @@ abstract class FieldixDatabase : RoomDatabase() {
                     context.applicationContext,
                     FieldixDatabase::class.java,
                     "fieldix_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
