@@ -806,7 +806,7 @@ private fun StructuralScreen(
                 InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
                 InputField("Structure", structure, { structure = it })
                 Text("جهت و شیب", color = MineralGreen, fontWeight = FontWeight.SemiBold)
-                InputField("Azimuth (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                InputField("Azimuth (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                 InputField("Dip (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
                 ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
                 Text("ابعاد (متر)", color = MineralGreen, fontWeight = FontWeight.SemiBold)
