@@ -47,6 +47,7 @@ import com.fieldix.app.data.MinAltEntity
 import com.fieldix.app.data.StructuralEntity
 import com.fieldix.app.data.FaultEntity
 import com.fieldix.app.data.SampleDescEntity
+import com.fieldix.app.data.FieldPointEntity
 import com.fieldix.app.data.migrateLegacyFieldData
 import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
@@ -205,28 +206,33 @@ private fun FieldixApp() {
         migrateLegacyFieldData(context, database)
     }
 
-    val waypointRows by dao.observeWaypoints().collectAsState(initial = emptyList())
-    val lithologyRows by dao.observeLithology().collectAsState(initial = emptyList())
-    val minAltRows by dao.observeMinAlt().collectAsState(initial = emptyList())
-    val structuralRows by dao.observeStructural().collectAsState(initial = emptyList())
-    val faultRows by dao.observeFaults().collectAsState(initial = emptyList())
-    val sampleDescRows by dao.observeSampleDesc().collectAsState(initial = emptyList())
+    val fieldPointRows by dao.observeFieldPoints().collectAsState(initial = emptyList())
 
-    val points = waypointRows.map {
+    val points = fieldPointRows.map {
         Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
     }
     val collectionPoints = draftWaypoint?.let { draft -> points.filterNot { it.number == draft.number } + draft } ?: points
-    val lithologyRecords = lithologyRows.map {
-        LithologyRecord(it.waypointNo, it.lithology, it.colour, it.colourModifier, it.contact)
+    val lithologyRecords = fieldPointRows.map {
+        LithologyRecord(it.wptNo, it.lithology, it.colour, it.colourModifier, it.contact)
     }
-    val minAltRecords = minAltRows.map {
-        MinAltRecord(it.waypointNo, it.mineralization, it.altWeak, it.altModerate, it.altStrong)
+    val minAltRecords = fieldPointRows.map {
+        MinAltRecord(it.wptNo, it.mineral, it.weak, it.moderate, it.strong)
     }
-    val structuralRecords = structuralRows.map {
-        StructuralRecord(it.waypointNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
+    val structuralRecords = fieldPointRows.map {
+        StructuralRecord(it.wptNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
     }
-    val faultRecords = faultRows.map {
-        FaultRecord(it.waypointNo, it.typeFault, it.azimuth, it.dip, it.dipDirection, it.rake)
+    val faultRecords = fieldPointRows.map {
+        FaultRecord(it.wptNo, it.typeFault, it.faultAzimuth, it.faultDip, it.faultDipDirection, "")
+    }
+    val sampleDescRows = fieldPointRows.map {
+        SampleDescEntity(
+            waypointNo = it.wptNo,
+            sampleId = it.anlz,
+            analysisType = it.anlzTyp,
+            property = it.propBhTr,
+            picNum = it.picNum,
+            description = it.description
+        )
     }
 
     Surface(Modifier.fillMaxSize(), color = Navy) {
@@ -251,19 +257,14 @@ private fun FieldixApp() {
                 onPointClick = { number -> selected = number; page = "point_detail" }
             )
             "point_detail" -> {
-                val point = points.firstOrNull { it.number == selected }
-                if (point == null) {
+                val record = fieldPointRows.firstOrNull { it.wptNo == selected }
+                if (record == null) {
                     PlaceholderScreen("جزئیات نقطه", "این نقطه دیگر در فهرست نقاط ثبت‌شده وجود ندارد.") {
                         page = "recorded"
                     }
                 } else {
-                    PointDetailsScreen(
-                        point = point,
-                        lithology = lithologyRows.filter { it.waypointNo == selected },
-                        minAlt = minAltRows.filter { it.waypointNo == selected },
-                        structural = structuralRows.filter { it.waypointNo == selected },
-                        faults = faultRows.filter { it.waypointNo == selected },
-                        samples = sampleDescRows.filter { it.waypointNo == selected },
+                    UnifiedPointDetailsScreen(
+                        record = record,
                         onBack = { page = "recorded" },
                         onDeletePoint = {
                             scope.launch {
@@ -271,12 +272,7 @@ private fun FieldixApp() {
                                 dao.deleteWaypoint(selected)
                                 page = "recorded"
                             }
-                        },
-                        onDeleteLithology = { id -> scope.launch { dao.deleteLithology(id) } },
-                        onDeleteMinAlt = { id -> scope.launch { dao.deleteMinAlt(id) } },
-                        onDeleteStructural = { id -> scope.launch { dao.deleteStructural(id) } },
-                        onDeleteFault = { id -> scope.launch { dao.deleteFault(id) } },
-                        onDeleteSample = { id -> scope.launch { dao.deleteSampleDesc(id) } }
+                        }
                     )
                 }
             }
@@ -987,6 +983,87 @@ private fun RecordedPointsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnifiedPointDetailsScreen(
+    record: FieldPointEntity,
+    onBack: () -> Unit,
+    onDeletePoint: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("جزئیات نقطه ${record.wptNo}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("پروفیل ${record.profileNo}", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        ConfirmDeleteButton(
+            text = "حذف کامل نقطه",
+            title = "حذف نقطه ${record.wptNo}؟",
+            message = "تمام اطلاعات این نقطه در همان ردیف یکپارچه حذف خواهد شد.",
+            onConfirm = onDeletePoint
+        )
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                DetailSection("1. WP & CS", 1) {
+                    DetailLine("WPT_NO", record.wptNo)
+                    DetailLine("Date", record.date)
+                    DetailLine("Geologist", record.geologist)
+                    DetailLine("Profile_No", record.profileNo)
+                    DetailLine("X_UTM", record.xUtm)
+                    DetailLine("Y_UTM", record.yUtm)
+                    DetailLine("Z_UTM", record.zUtm)
+                }
+            }
+            item {
+                DetailSection("2. Lithology", if (listOf(record.lithology, record.colour, record.colourModifier, record.contact).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Lithology", record.lithology)
+                    DetailLine("Colour", record.colour)
+                    DetailLine("Colour Modifier", record.colourModifier)
+                    DetailLine("Contact", record.contact)
+                }
+            }
+            item {
+                DetailSection("3. MIN & ALT", if (listOf(record.alteration, record.weak, record.moderate, record.strong, record.mineral).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Altration", record.alteration)
+                    DetailLine("Weak", record.weak)
+                    DetailLine("Moderate", record.moderate)
+                    DetailLine("Strong", record.strong)
+                    DetailLine("Mineral", record.mineral)
+                }
+            }
+            item {
+                DetailSection("4. Structural", if (listOf(record.structure, record.azimuth, record.dip, record.dipDirection, record.length, record.thickness).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Structure", record.structure)
+                    DetailLine("Azimuth", record.azimuth)
+                    DetailLine("Dip", record.dip)
+                    DetailLine("DDirection", record.dipDirection)
+                    DetailLine("Length", record.length)
+                    DetailLine("Thickness", record.thickness)
+                }
+            }
+            item {
+                DetailSection("5. Fault", if (listOf(record.typeFault, record.faultAzimuth, record.faultDip, record.faultDipDirection).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Type_Fault", record.typeFault)
+                    DetailLine("Azim_Fault", record.faultAzimuth)
+                    DetailLine("Dip_Fault", record.faultDip)
+                    DetailLine("Dddirection_Fault", record.faultDipDirection)
+                }
+            }
+            item {
+                DetailSection("6. SMP & DESC", if (listOf(record.anlz, record.anlzTyp, record.indexMine, record.propBhTr, record.picNum, record.description).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Anlz", record.anlz)
+                    DetailLine("Anlz_Typ", record.anlzTyp)
+                    DetailLine("Index_mine", record.indexMine)
+                    DetailLine("Prop_BH/TR", record.propBhTr)
+                    DetailLine("Pic_Num", record.picNum)
+                    DetailLine("Describe", record.description)
                 }
             }
         }
