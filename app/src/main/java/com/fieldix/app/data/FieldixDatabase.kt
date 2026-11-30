@@ -16,6 +16,8 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.withTransaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "waypoints")
@@ -128,6 +130,44 @@ data class SampleDescEntity(
     val description: String
 )
 
+@Entity(tableName = "field_points", indices = [Index(value = ["wptNo"], unique = true)])
+data class FieldPointEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fid: String = "",
+    val wptNo: String,
+    val date: String = "",
+    val geologist: String = "",
+    val profileNo: String = "",
+    val xUtm: String = "",
+    val yUtm: String = "",
+    val zUtm: String = "",
+    val lithology: String = "",
+    val colour: String = "",
+    val colourModifier: String = "",
+    val contact: String = "",
+    val alteration: String = "",
+    val weak: String = "",
+    val moderate: String = "",
+    val strong: String = "",
+    val mineral: String = "",
+    val structure: String = "",
+    val azimuth: String = "",
+    val dip: String = "",
+    val dipDirection: String = "",
+    val length: String = "",
+    val thickness: String = "",
+    val typeFault: String = "",
+    val faultAzimuth: String = "",
+    val faultDip: String = "",
+    val faultDipDirection: String = "",
+    val anlz: String = "",
+    val anlzTyp: String = "",
+    val indexMine: String = "",
+    val propBhTr: String = "",
+    val picNum: String = "",
+    val description: String = ""
+)
+
 @Entity(tableName = "migration_state")
 data class MigrationStateEntity(
     @PrimaryKey val migrationKey: String,
@@ -138,6 +178,22 @@ data class MigrationStateEntity(
 interface FieldixDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWaypoint(point: WaypointEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFieldPoint(record: FieldPointEntity)
+
+    @Query("SELECT * FROM field_points ORDER BY CAST(wptNo AS INTEGER)")
+    fun observeFieldPoints(): Flow<List<FieldPointEntity>>
+
+    @Query("SELECT * FROM field_points ORDER BY CAST(wptNo AS INTEGER)")
+    suspend fun getAllFieldPoints(): List<FieldPointEntity>
+
+    @Query("SELECT * FROM field_points WHERE wptNo = :number LIMIT 1")
+    suspend fun getFieldPoint(number: String): FieldPointEntity?
+
+    @Query("DELETE FROM field_points WHERE wptNo = :number")
+    suspend fun deleteFieldPoint(number: String)
+
 
     @Update
     suspend fun updateWaypoint(point: WaypointEntity)
@@ -247,6 +303,46 @@ interface FieldixDao {
         structural.forEach { insertStructural(it) }
         faults.forEach { insertFault(it) }
         samples.forEach { insertSampleDesc(it) }
+
+        val lith = lithology.firstOrNull()
+        val min = minAlt.firstOrNull()
+        val struct = structural.firstOrNull()
+        val fault = faults.firstOrNull()
+        val sample = samples.firstOrNull()
+        upsertFieldPoint(
+            FieldPointEntity(
+                wptNo = point.wptNo,
+                date = point.date,
+                geologist = point.geologist,
+                profileNo = point.profileNo,
+                xUtm = point.xUtm,
+                yUtm = point.yUtm,
+                zUtm = point.zUtm,
+                lithology = lith?.lithology.orEmpty(),
+                colour = lith?.colour.orEmpty(),
+                colourModifier = lith?.colourModifier.orEmpty(),
+                contact = lith?.contact.orEmpty(),
+                mineral = min?.mineralization.orEmpty(),
+                weak = min?.altWeak.orEmpty(),
+                moderate = min?.altModerate.orEmpty(),
+                strong = min?.altStrong.orEmpty(),
+                structure = struct?.structure.orEmpty(),
+                azimuth = struct?.azimuth.orEmpty(),
+                dip = struct?.dip.orEmpty(),
+                dipDirection = struct?.dipDirection.orEmpty(),
+                length = struct?.length.orEmpty(),
+                thickness = struct?.thickness.orEmpty(),
+                typeFault = fault?.typeFault.orEmpty(),
+                faultAzimuth = fault?.azimuth.orEmpty(),
+                faultDip = fault?.dip.orEmpty(),
+                faultDipDirection = fault?.dipDirection.orEmpty(),
+                anlz = sample?.sampleId.orEmpty(),
+                anlzTyp = sample?.analysisType.orEmpty(),
+                propBhTr = sample?.property.orEmpty(),
+                picNum = sample?.picNum.orEmpty(),
+                description = sample?.description.orEmpty()
+            )
+        )
     }
 
     @Query("DELETE FROM sample_desc_records WHERE id = :id")
@@ -271,6 +367,83 @@ interface FieldixDao {
     suspend fun saveMigrationState(state: MigrationStateEntity)
 }
 
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS field_points (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    fid TEXT NOT NULL DEFAULT '',
+    wptNo TEXT NOT NULL,
+    date TEXT NOT NULL DEFAULT '',
+    geologist TEXT NOT NULL DEFAULT '',
+    profileNo TEXT NOT NULL DEFAULT '',
+    xUtm TEXT NOT NULL DEFAULT '',
+    yUtm TEXT NOT NULL DEFAULT '',
+    zUtm TEXT NOT NULL DEFAULT '',
+    lithology TEXT NOT NULL DEFAULT '',
+    colour TEXT NOT NULL DEFAULT '',
+    colourModifier TEXT NOT NULL DEFAULT '',
+    contact TEXT NOT NULL DEFAULT '',
+    alteration TEXT NOT NULL DEFAULT '',
+    weak TEXT NOT NULL DEFAULT '',
+    moderate TEXT NOT NULL DEFAULT '',
+    strong TEXT NOT NULL DEFAULT '',
+    mineral TEXT NOT NULL DEFAULT '',
+    structure TEXT NOT NULL DEFAULT '',
+    azimuth TEXT NOT NULL DEFAULT '',
+    dip TEXT NOT NULL DEFAULT '',
+    dipDirection TEXT NOT NULL DEFAULT '',
+    length TEXT NOT NULL DEFAULT '',
+    thickness TEXT NOT NULL DEFAULT '',
+    typeFault TEXT NOT NULL DEFAULT '',
+    faultAzimuth TEXT NOT NULL DEFAULT '',
+    faultDip TEXT NOT NULL DEFAULT '',
+    faultDipDirection TEXT NOT NULL DEFAULT '',
+    anlz TEXT NOT NULL DEFAULT '',
+    anlzTyp TEXT NOT NULL DEFAULT '',
+    indexMine TEXT NOT NULL DEFAULT '',
+    propBhTr TEXT NOT NULL DEFAULT '',
+    picNum TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT ''
+)""")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_field_points_wptNo ON field_points(wptNo)")
+        db.execSQL("""INSERT OR IGNORE INTO field_points (fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm, lithology, colour, colourModifier, contact, alteration, weak, moderate, strong, mineral, structure, azimuth, dip, dipDirection, length, thickness, typeFault, faultAzimuth, faultDip, faultDipDirection, anlz, anlzTyp, indexMine, propBhTr, picNum, description)
+            SELECT '',
+                   w.wptNo,
+                   w.date,
+                   w.geologist,
+                   w.profileNo,
+                   w.xUtm,
+                   w.yUtm,
+                   w.zUtm,
+                   (SELECT lithology FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT colour FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT colourModifier FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT contact FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   '',
+                   (SELECT altWeak FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT altModerate FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT altStrong FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT mineralization FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT structure FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT azimuth FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT dip FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT dipDirection FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT length FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT thickness FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT typeFault FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT azimuth FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT dip FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT dipDirection FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT sampleId FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT analysisType FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   '',
+                   (SELECT property FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT picNum FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   (SELECT description FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1)
+            FROM waypoints AS w""")
+    }
+}
+
 @Database(
     entities = [
         WaypointEntity::class,
@@ -279,9 +452,10 @@ interface FieldixDao {
         StructuralEntity::class,
         FaultEntity::class,
         SampleDescEntity::class,
-        MigrationStateEntity::class
+        MigrationStateEntity::class,
+        FieldPointEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class FieldixDatabase : RoomDatabase() {
@@ -296,7 +470,7 @@ abstract class FieldixDatabase : RoomDatabase() {
                     context.applicationContext,
                     FieldixDatabase::class.java,
                     "fieldix_local.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
     }
 }
