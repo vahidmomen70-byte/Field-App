@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -52,14 +54,15 @@ import com.fieldix.app.data.migrateLegacyFieldData
 import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
 
-private val Navy = Color(0xFF102A43)
-private val CardSurface = Color(0xFFFFFFFF)
-private val MenuCardSurface = Color(0xFF1D4966)
-private val MineralGreen = Color(0xFF36A6A6)
-private val FormBackground = Color(0xFFF0F6F7)
-private val LightText = Color(0xFF102A43)
-private val MenuText = Color(0xFFF0F6F7)
-private val SecondaryText = Color(0xFF5C7180)
+private var activeThemeKey by mutableStateOf("ocean")
+private val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFF102A43) }
+private val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); else -> Color.White }
+private val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); else -> Color(0xFF1D4966) }
+private val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); else -> Color(0xFF36A6A6) }
+private val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFFF0F6F7) }
+private val LightText: Color get() = if (activeThemeKey == "dark") Color(0xFFF2F5F7) else Color(0xFF102A43)
+private val MenuText: Color get() = if (activeThemeKey == "light") Color(0xFF102A43) else Color(0xFFF0F6F7)
+private val SecondaryText: Color get() = if (activeThemeKey == "dark") Color(0xFFB0BEC5) else Color(0xFF5C7180)
 private const val PREFS = "fieldix_local_data"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
@@ -71,13 +74,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
+            val scheme = if (activeThemeKey == "dark") darkColorScheme(
+                primary = MineralGreen, onPrimary = Color(0xFF102A43),
+                secondary = Color(0xFF4D7188), onSecondary = Color.White,
+                background = FormBackground, onBackground = LightText,
+                surface = CardSurface, onSurface = LightText,
+                surfaceVariant = Color(0xFF263746), onSurfaceVariant = SecondaryText
+            ) else lightColorScheme(
                 primary = MineralGreen, onPrimary = Color.White,
                 secondary = Color(0xFF1D4966), onSecondary = Color.White,
                 background = FormBackground, onBackground = LightText,
                 surface = CardSurface, onSurface = LightText,
                 surfaceVariant = Color(0xFFDCE7EC), onSurfaceVariant = SecondaryText
-            )) { FieldixApp() }
+            )
+            MaterialTheme(colorScheme = scheme) { FieldixApp() }
         }
     }
 }
@@ -191,6 +201,11 @@ private fun FieldixApp() {
     var page by rememberSaveable { mutableStateOf("home") }
     var selected by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
+    val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", "ocean") ?: "ocean") }
+    var fontScale by rememberSaveable { mutableFloatStateOf(settingsPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)) }
+    SideEffect { activeThemeKey = selectedTheme }
+    val baseDensity = LocalDensity.current
     val database = remember(context) { FieldixDatabase.getInstance(context) }
     val dao = remember(database) { database.fieldixDao() }
     val scope = rememberCoroutineScope()
@@ -242,9 +257,16 @@ private fun FieldixApp() {
         )
     }
 
+    CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         when (page) {
             "about" -> AboutScreen { page = "home" }
+            "settings" -> SettingsScreen(
+                selectedTheme = selectedTheme, fontScale = fontScale,
+                onThemeChange = { selectedTheme = it; settingsPrefs.edit().putString("theme_mode", it).apply() },
+                onFontScaleChange = { fontScale = it; settingsPrefs.edit().putFloat("font_scale", it).apply() },
+                onBack = { page = "home" }
+            )
             "export" -> ExcelExportScreen(
                 dao = dao,
                 onBack = { page = "home" }
@@ -259,9 +281,9 @@ private fun FieldixApp() {
                 onBack = { page = "home" }
             )
             "recorded" -> RecordedPointsScreen(
-                points = points,
-                onBack = { page = "home" },
-                onPointClick = { number -> selected = number; page = "point_detail" }
+                points = points, onBack = { page = "home" },
+                onPointClick = { number -> selected = number; page = "point_detail" },
+                onEditPoint = { number -> selected = number; page = "entry_edit" }
             )
             "point_detail" -> {
                 val record = fieldPointRows.firstOrNull { it.wptNo == selected }
@@ -273,6 +295,7 @@ private fun FieldixApp() {
                     UnifiedPointDetailsScreen(
                         record = record,
                         onBack = { page = "recorded" },
+                        onEdit = { page = "entry_edit" },
                         onDeletePoint = {
                             scope.launch {
                                 dao.deleteFieldPoint(selected)
@@ -285,17 +308,28 @@ private fun FieldixApp() {
             }
             "entry" -> UnifiedPointEntryScreen(
                 points = points,
+                previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.filter { it.isNotBlank() }.distinct().take(8),
+                initialRecord = null,
                 onBack = { page = "home" },
                 onSave = { record ->
                     dao.upsertFieldPoint(record)
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putString("work_date", record.date)
-                        .putString("geologist", record.geologist)
+                        .putString("work_date", record.date).putString("geologist", record.geologist)
                         .putString("profile_no", record.profileNo)
-                        .putInt("next_wpt", (record.wptNo.toIntOrNull() ?: 0) + 1)
-                        .apply()
+                        .putInt("next_wpt", (record.wptNo.toIntOrNull() ?: 0) + 1).apply()
                 }
             )
+            "entry_edit" -> {
+                val existing = fieldPointRows.firstOrNull { it.wptNo == selected }
+                if (existing == null) PlaceholderScreen("ویرایش نقطه", "اطلاعات نقطه پیدا نشد.") { page = "recorded" }
+                else UnifiedPointEntryScreen(
+                    points = points,
+                    previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.filter { it.isNotBlank() }.distinct().take(8),
+                    initialRecord = existing,
+                    onBack = { page = "recorded" },
+                    onSave = { updated -> dao.upsertFieldPoint(updated.copy(id = existing.id, fid = existing.fid)) }
+                )
+            }
             "wp" -> WaypointScreen(
                 onBack = { page = "home" },
                 onSaved = { point -> draftWaypoint = point }
@@ -338,6 +372,7 @@ private fun FieldixApp() {
                 ) { page = "home" }
             }
             else -> HomeScreen(
+                onSettings = { page = "settings" },
                 onSection = {
                     if (!licenseStatus.canCollect) page = "license" else page = "entry"
                 },
@@ -370,6 +405,7 @@ private fun FieldixApp() {
             )
         }
     }
+    }
 }
 
 private fun loadPoints(context: Context): List<Waypoint> =
@@ -388,6 +424,7 @@ private fun savePoints(context: Context, points: List<Waypoint>) {
 
 @Composable
 private fun HomeScreen(
+    onSettings: () -> Unit,
     onSection: (String) -> Unit, onRecorded: () -> Unit, onExport: () -> Unit,
     onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String,
     draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
@@ -435,9 +472,9 @@ private fun HomeScreen(
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("خروجی Excel (.xls)") }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onLicense, modifier = Modifier.fillMaxWidth()) {
-            Text(licenseLabel)
-        }
+        OutlinedButton(onClick = onLicense, modifier = Modifier.fillMaxWidth()) { Text(licenseLabel) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("تنظیمات") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onAbout, modifier = Modifier.fillMaxWidth()) {
             Text("درباره نرم‌افزار و سازنده")
@@ -681,7 +718,7 @@ private fun FaultScreen(
                 InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
                 InputField("Type_Fault", typeFault, { typeFault = it })
                 Text("جهت و شیب گسل", color = MineralGreen, fontWeight = FontWeight.SemiBold)
-                InputField("Azim_Fault (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                InputField("Azim_Fault (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                 InputField("Dip_Fault (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
                 InputField("Dddirection_Fault (000–360)", dipDirection, { dipDirection = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
                 InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
@@ -939,6 +976,8 @@ private fun AccordionSection(
 @Composable
 private fun UnifiedPointEntryScreen(
     points: List<Waypoint>,
+    previousSampleIds: List<String>,
+    initialRecord: FieldPointEntity?,
     onBack: () -> Unit,
     onSave: suspend (FieldPointEntity) -> Unit
 ) {
@@ -985,7 +1024,6 @@ private fun UnifiedPointEntryScreen(
 
     var anlz by rememberSaveable { mutableStateOf("") }
     var anlzTyp by rememberSaveable { mutableStateOf("") }
-    var indexMine by rememberSaveable { mutableStateOf("") }
     var propBhTr by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
 
@@ -993,6 +1031,21 @@ private fun UnifiedPointEntryScreen(
     var message by remember { mutableStateOf("") }
     var propertyExpanded by remember { mutableStateOf(false) }
     var expandedSection by rememberSaveable { mutableIntStateOf(1) }
+
+    LaunchedEffect(initialRecord) {
+        initialRecord?.let { r ->
+            wptNo = r.wptNo; date = r.date; geologist = r.geologist; profileNo = r.profileNo
+            xUtm = r.xUtm; yUtm = r.yUtm; zUtm = r.zUtm
+            lithology = r.lithology; colour = r.colour; colourModifier = r.colourModifier; contact = r.contact
+            alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
+            structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = r.dipDirection
+            length = r.length; thickness = r.thickness
+            typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
+            faultDipDirection = r.faultDipDirection; rake = r.rake
+            anlz = r.anlz; anlzTyp = r.anlzTyp; propBhTr = r.propBhTr; description = r.description
+        }
+    }
+    val isEditing = initialRecord != null
 
     fun normalizeAngle(raw: String, min: Int, max: Int, width: Int): String? {
         if (raw.isBlank()) return ""
@@ -1035,7 +1088,7 @@ private fun UnifiedPointEntryScreen(
         alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
-        anlz = ""; anlzTyp = ""; indexMine = ""; propBhTr = ""; description = ""
+        anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
     }
 
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -1100,9 +1153,9 @@ private fun UnifiedPointEntryScreen(
                 AccordionSection(title = "4. Structural | اطلاعات ساختاری", expanded = expandedSection == 4, onToggle = { expandedSection = if (expandedSection == 4) 0 else 4 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         InputField("Structur", structure, { structure = it })
-                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                         InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
-                        InputField("DDirection (000–360)", dipDirection, { dipDirection = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
                         InputField("Length", length, { length = it }, numeric = true)
                         InputField("Thickness", thickness, { thickness = it }, numeric = true)
                     }
@@ -1112,9 +1165,9 @@ private fun UnifiedPointEntryScreen(
                 AccordionSection(title = "5. Fault | اطلاعات گسل", expanded = expandedSection == 5, onToggle = { expandedSection = if (expandedSection == 5) 0 else 5 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         InputField("Type_Fault", typeFault, { typeFault = it })
-                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
                         InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
-                        InputField("Dddirection_Fault (000–360)", faultDipDirection, { faultDipDirection = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", faultDipDirection)
                         InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                     }
                 }
@@ -1122,9 +1175,16 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "6. SMP & DESC | نمونه و توضیحات", expanded = expandedSection == 6, onToggle = { expandedSection = if (expandedSection == 6) 0 else 6 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Anlz", anlz, { anlz = it })
+                        InputField("Sample ID", anlz, { anlz = it })
+                        if (!isEditing && previousSampleIds.isNotEmpty()) {
+                            Text("پیشنهاد از نمونه‌های قبلی", color = SecondaryText, fontSize = 11.sp)
+                            previousSampleIds.forEach { sampleSuggestion ->
+                                TextButton(onClick = { anlz = sampleSuggestion }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                    Text(sampleSuggestion, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 12.sp)
+                                }
+                            }
+                        }
                         InputField("Anlz_Typ", anlzTyp, { anlzTyp = it })
-                        InputField("Index_mine", indexMine, { indexMine = it })
                         ExposedDropdownMenuBox(
                             expanded = propertyExpanded,
                             onExpandedChange = { propertyExpanded = !propertyExpanded }
@@ -1219,7 +1279,8 @@ private fun UnifiedPointEntryScreen(
                             rake = rk ?: "",
                             anlz = anlz.trim(),
                             anlzTyp = anlzTyp.trim(),
-                            indexMine = indexMine.trim(),
+                            id = initialRecord?.id ?: 0,
+                            fid = initialRecord?.fid.orEmpty(),
                             propBhTr = propBhTr,
                             picNum = wptNo,
                             description = description.trim()
@@ -1228,14 +1289,16 @@ private fun UnifiedPointEntryScreen(
                             saving = true
                             try {
                                 onSave(record)
-                                prefs.edit()
-                                    .putString("work_date", date.trim())
-                                    .putString("geologist", geologist.trim())
-                                    .putString("profile_no", profileNo.trim())
-                                    .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1)
-                                    .apply()
-                                message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
-                                resetForNextPoint()
+                                if (isEditing) {
+                                    message = "اطلاعات نقطه $wptNo با موفقیت ویرایش شد."
+                                    onBack()
+                                } else {
+                                    prefs.edit().putString("work_date", date.trim())
+                                        .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
+                                        .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1).apply()
+                                    message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
+                                    resetForNextPoint()
+                                }
                             } catch (error: Exception) {
                                 message = "ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
                             } finally {
@@ -1248,12 +1311,27 @@ private fun UnifiedPointEntryScreen(
             enabled = !saving,
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
         ) {
-            Text(if (saving) "در حال ذخیره..." else "ذخیره نهایی نقطه و شروع نقطه بعدی")
+            Text(if (saving) "در حال ذخیره..." else if (isEditing) "ذخیره تغییرات نقطه" else "ذخیره نهایی نقطه و شروع نقطه بعدی")
         }
     }
 }
 
 @Composable
+private fun derivedDipDirection(rawAzimuth: String): String {
+    val value = rawAzimuth.trim().toIntOrNull() ?: return ""
+    if (value !in 0..360) return ""
+    return ((value + 90) % 360).toString().padStart(3, '0')
+}
+
+private fun ReadOnlyInputField(label: String, value: String) {
+    OutlinedTextField(
+        value = value, onValueChange = {}, readOnly = true,
+        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        singleLine = true,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen)
+    )
+}
+
 private fun InputField(
     label: String, value: String, onValueChange: (String) -> Unit, numeric: Boolean = false
 ) {
@@ -1278,7 +1356,8 @@ private fun InputField(
 private fun RecordedPointsScreen(
     points: List<Waypoint>,
     onBack: () -> Unit,
-    onPointClick: (String) -> Unit
+    onPointClick: (String) -> Unit,
+    onEditPoint: (String) -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val filteredPoints = remember(points, searchQuery) {
@@ -1334,6 +1413,7 @@ private fun RecordedPointsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("نقطه ${point.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { onEditPoint(point.number) }) { Text("ویرایش") }
                                     Text("مشاهده جزئیات  ›", color = MineralGreen, fontSize = 12.sp)
                                 }
                                 Text("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", color = LightText)
@@ -1352,6 +1432,7 @@ private fun RecordedPointsScreen(
 private fun UnifiedPointDetailsScreen(
     record: FieldPointEntity,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
     onDeletePoint: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -1362,6 +1443,7 @@ private fun UnifiedPointDetailsScreen(
             }
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
+        OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("ویرایش اطلاعات نقطه") }
         ConfirmDeleteButton(
             text = "حذف کامل نقطه",
             title = "حذف نقطه ${record.wptNo}؟",
@@ -1417,10 +1499,9 @@ private fun UnifiedPointDetailsScreen(
                 }
             }
             item {
-                DetailSection("6. SMP & DESC", if (listOf(record.anlz, record.anlzTyp, record.indexMine, record.propBhTr, record.picNum, record.description).any { it.isNotBlank() }) 1 else 0) {
-                    DetailLine("Anlz", record.anlz)
+                DetailSection("6. SMP & DESC", if (listOf(record.anlz, record.anlzTyp, record.propBhTr, record.picNum, record.description).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Sample ID", record.anlz)
                     DetailLine("Anlz_Typ", record.anlzTyp)
-                    DetailLine("Index_mine", record.indexMine)
                     DetailLine("Prop_BH/TR", record.propBhTr)
                     DetailLine("Pic_Num", record.picNum)
                     DetailLine("Describe", record.description)
@@ -1745,6 +1826,39 @@ private fun todayJalali(): String {
 
 private fun isLeap(year: Int): Boolean =
     year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
+
+@Composable
+private fun SettingsScreen(
+    selectedTheme: String, fontScale: Float,
+    onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit, onBack: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("تنظیمات FIELDIX", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("حالت نمایش", color = LightText, fontWeight = FontWeight.SemiBold)
+        listOf("light" to "روشن", "dark" to "تیره", "ocean" to "آبی–فیروزه‌ای").forEach { (key, title) ->
+            Card(Modifier.fillMaxWidth().clickable { onThemeChange(key) },
+                colors = CardDefaults.cardColors(containerColor = if (selectedTheme == key) MenuCardSurface else CardSurface)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selectedTheme == key, onClick = { onThemeChange(key) })
+                    Text(title, color = if (selectedTheme == key && selectedTheme != "light") MenuText else LightText)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("اندازه فونت", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text("اندازه فعلی: ${(fontScale * 100).toInt()}٪", color = SecondaryText)
+        Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("کوچک", color = SecondaryText, fontSize = 11.sp)
+            Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
+        }
+        Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
+    }
+}
 
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
