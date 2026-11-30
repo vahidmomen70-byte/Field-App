@@ -1,37 +1,46 @@
-# FIELDIX offline license issuing
+# صدور لایسنس آفلاین FIELDIX
 
-The Android app verifies offline activation codes using RSA/SHA-256. The private key is not part of this repository; keep it in a secure offline location and never place it in the Android project or distribute it with the app.
+ابزار `issue_license.py` کد فعال‌سازی را به‌صورت آفلاین و با امضای RSA/SHA-256 صادر می‌کند. کلید خصوصی هرگز نباید داخل APK، پروژه اندروید یا مخزن GitHub قرار گیرد.
 
-## Requirements
-
-Python 3.9+ and the `cryptography` package:
+## پیش‌نیاز
+Python 3.9 یا بالاتر و بسته `cryptography`:
 
 ```bash
 python -m pip install cryptography
 ```
 
-## Issue a perpetual license
+## لایسنس یک‌دستگاهی دائمی
 
-1. Install FIELDIX on the target device.
-2. Open **مدیریت لایسنس** and copy the displayed device ID.
-3. On the license issuer computer, run:
+1. FIELDIX را روی دستگاه نصب کنید.
+2. وارد «مدیریت لایسنس» شوید و شناسه دستگاه را کپی کنید.
+3. روی رایانه صادرکننده اجرا کنید:
 
 ```bash
 python tools/issue_license.py --private-key /secure/path/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id "DEVICE_ID" --edition "Professional" --perpetual
 ```
 
-## Issue a time-limited license
+## لایسنس چنددستگاهی
+
+برای هر دستگاه، گزینه `--device-id` را یک بار تکرار کنید. همه دستگاه‌های مجاز از یک کد لایسنس مشترک استفاده می‌کنند:
+
+```bash
+python tools/issue_license.py --private-key /secure/path/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id "DEVICE_ID_1" --device-id "DEVICE_ID_2" --device-id "DEVICE_ID_3" --edition "Company" --perpetual
+```
+
+## لایسنس مدت‌دار
+
+برای نمونه، صدور لایسنس ۳۰روزه:
 
 ```bash
 python tools/issue_license.py --private-key /secure/path/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id "DEVICE_ID" --edition "Trial" --expires-days 30
 ```
 
-Copy the one-line token printed by the tool into the activation field in FIELDIX. The app checks the RSA signature, product name, device binding, and expiration locally; internet access is not required for activation.
+کد یک‌خطی خروجی را در بخش فعال‌سازی FIELDIX وارد کنید. اعتبارسنجی امضا، محصول، شناسه(های) دستگاه و تاریخ انقضا در خود برنامه و بدون اینترنت انجام می‌شود.
 
-The device ID is derived from Android's app-scoped ANDROID_ID. Factory reset, Android profile changes, or signing/application identity changes may require a replacement license. Time-limited licenses currently rely on the device clock; this offline design does not provide remote revocation or trusted-clock enforcement.
+## نکات امنیتی و محدودیت‌ها
 
-## Key handling
-
-- Never commit the private PEM key to GitHub.
-- Keep at least one encrypted offline backup.
-- If the private key is exposed, this signing key must be replaced and the app's embedded public key updated in a new release.
+- کلید خصوصی را در مکانی امن و ترجیحاً آفلاین نگهداری کنید و یک نسخه پشتیبان رمزگذاری‌شده داشته باشید.
+- این نسخه از لایسنس‌های تک‌دستگاهی قدیمی نیز پشتیبانی می‌کند.
+- شناسه دستگاه بر پایه Android ANDROID_ID با محدوده برنامه ساخته می‌شود؛ بازنشانی کارخانه، تغییر پروفایل اندروید یا تغییر هویت امضای برنامه ممکن است به صدور لایسنس جایگزین نیاز داشته باشد.
+- لایسنس مدت‌دار آفلاین به ساعت دستگاه متکی است؛ ابطال از راه دور و مقابله قطعی با تغییر ساعت در این معماری وجود ندارد.
+- کلید خصوصی باید با کلید عمومی تعبیه‌شده در نسخه نصب‌شده FIELDIX متناظر باشد. اگر کلید خصوصی متناظر در اختیار نیست، باید یک جفت‌کلید جدید ساخته و کلید عمومی آن در برنامه جایگزین و نسخه جدید منتشر شود.
