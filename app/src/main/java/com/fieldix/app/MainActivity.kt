@@ -52,10 +52,14 @@ import com.fieldix.app.data.migrateLegacyFieldData
 import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
 
-private val Navy = Color(0xFF111820)
-private val CardSurface = Color(0xFF202D38)
-private val MineralGreen = Color(0xFF8ED7B5)
-private val LightText = Color(0xFFF2F5F7)
+private val Navy = Color(0xFF102A43)
+private val CardSurface = Color(0xFFFFFFFF)
+private val MenuCardSurface = Color(0xFF1D4966)
+private val MineralGreen = Color(0xFF36A6A6)
+private val FormBackground = Color(0xFFF0F6F7)
+private val LightText = Color(0xFF102A43)
+private val MenuText = Color(0xFFF0F6F7)
+private val SecondaryText = Color(0xFF5C7180)
 private const val PREFS = "fieldix_local_data"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
@@ -67,9 +71,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = MineralGreen, background = Navy, surface = CardSurface,
-                onPrimary = Navy, onBackground = LightText, onSurface = LightText
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = MineralGreen, onPrimary = Color.White,
+                secondary = Color(0xFF1D4966), onSecondary = Color.White,
+                background = FormBackground, onBackground = LightText,
+                surface = CardSurface, onSurface = LightText,
+                surfaceVariant = Color(0xFFDCE7EC), onSurfaceVariant = SecondaryText
             )) { FieldixApp() }
         }
     }
@@ -387,13 +394,13 @@ private fun HomeScreen(
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
         Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = Color.LightGray, fontSize = 13.sp)
+        Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = SecondaryText, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
         if (draftWaypoint != null) {
-            Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MenuCardSurface)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("پیش‌نویس نقطه ${draftWaypoint.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
-                    Text("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", color = LightText, fontSize = 12.sp)
+                    Text("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", color = MenuText, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onFinalizePoint, modifier = Modifier.fillMaxWidth()) {
                         Text("ذخیره نهایی تمام اطلاعات نقطه")
@@ -404,7 +411,7 @@ private fun HomeScreen(
         }
         Card(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            colors = CardDefaults.cardColors(containerColor = CardSurface),
+            colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(
@@ -416,7 +423,7 @@ private fun HomeScreen(
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "اطلاعات هر شش بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود.",
-                    color = LightText, fontSize = 14.sp
+                    color = MenuText, fontSize = 14.sp
                 )
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = { onSection("WP & CS") }, modifier = Modifier.fillMaxWidth()) {
@@ -1472,7 +1479,7 @@ private fun PointDetailsScreen(
                         DetailLine("Colour Modifier", row.colourModifier)
                         DetailLine("Contact", row.contact)
                         ConfirmDeleteButton("حذف رکورد سنگ‌شناسی", "حذف رکورد؟", "فقط همین رکورد سنگ‌شناسی حذف می‌شود.", { onDeleteLithology(row.id) })
-                        HorizontalDivider(color = Color.DarkGray)
+                        HorizontalDivider(color = Color(0xFFD5E0E5))
                     }
                 }
             }
