@@ -287,31 +287,31 @@ private fun FieldixApp() {
                 points = collectionPoints,
                 records = faultRecords + pendingFaults,
                 onBack = { page = "home" },
-                onSaved = { record -> pendingFaults.add(record) }
+                onSaved = { record -> pendingFaults.clear(); pendingFaults.add(record) }
             )
             "structural" -> StructuralScreen(
                 points = collectionPoints,
                 records = structuralRecords + pendingStructural,
                 onBack = { page = "home" },
-                onSaved = { record -> pendingStructural.add(record) }
+                onSaved = { record -> pendingStructural.clear(); pendingStructural.add(record) }
             )
             "minalt" -> MinAltScreen(
                 points = collectionPoints,
                 records = minAltRecords + pendingMinAlt,
                 onBack = { page = "home" },
-                onSaved = { record -> pendingMinAlt.add(record) }
+                onSaved = { record -> pendingMinAlt.clear(); pendingMinAlt.add(record) }
             )
             "lithology" -> LithologyScreen(
                 points = collectionPoints,
                 records = lithologyRecords + pendingLithology,
                 onBack = { page = "home" },
-                onSaved = { record -> pendingLithology.add(record) }
+                onSaved = { record -> pendingLithology.clear(); pendingLithology.add(record) }
             )
             "section" -> if (selected == "SMP & DESC") {
                 SampleDescScreen(
                     pointNumbers = collectionPoints.map { it.number },
                     records = sampleDescRows + pendingSamples,
-                    onAdd = { pendingSamples.add(it) },
+                    onAdd = { pendingSamples.clear(); pendingSamples.add(it) },
                     onBack = { page = "home" }
                 )
             } else {
