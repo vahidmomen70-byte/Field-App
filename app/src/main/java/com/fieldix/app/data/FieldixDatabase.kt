@@ -297,13 +297,6 @@ interface FieldixDao {
         faults: List<FaultEntity>,
         samples: List<SampleDescEntity>
     ) {
-        upsertWaypoint(point)
-        lithology.forEach { insertLithology(it) }
-        minAlt.forEach { insertMinAlt(it) }
-        structural.forEach { insertStructural(it) }
-        faults.forEach { insertFault(it) }
-        samples.forEach { insertSampleDesc(it) }
-
         val lith = lithology.firstOrNull()
         val min = minAlt.firstOrNull()
         val struct = structural.firstOrNull()
