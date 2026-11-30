@@ -316,9 +316,11 @@ private fun FieldixApp() {
                 onSection = {
                     if (!licenseStatus.canCollect) {
                         page = "license"
+                    } else if (draftWaypoint == null && it != "WP & CS") {
+                        page = "wp"
                     } else {
                         when (it) {
-                            "WP & CS" -> page = "wp"
+                            "WP & CS" -> if (draftWaypoint == null) page = "wp"
                             "Lithology" -> page = "lithology"
                             "MIN & ALT" -> page = "minalt"
                             "Structural" -> page = "structural"
