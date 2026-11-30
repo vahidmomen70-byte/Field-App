@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
@@ -192,6 +193,13 @@ private fun FieldixApp() {
     val pendingStructural = remember { mutableStateListOf<StructuralRecord>() }
     val pendingFaults = remember { mutableStateListOf<FaultRecord>() }
     val pendingSamples = remember { mutableStateListOf<SampleDescEntity>() }
+
+    BackHandler(enabled = page != "home") {
+        page = when (page) {
+            "point_detail" -> "recorded"
+            else -> "home"
+        }
+    }
 
     LaunchedEffect(database) {
         migrateLegacyFieldData(context, database)
