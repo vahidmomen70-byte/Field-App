@@ -1315,7 +1315,6 @@ private fun UnifiedPointEntryScreen(
     }
 }
 
-@Composable
 private fun derivedDipDirection(rawAzimuth: String): String {
     val value = rawAzimuth.trim().toIntOrNull() ?: return ""
     if (value !in 0..360) return ""
@@ -1332,6 +1331,7 @@ private fun ReadOnlyInputField(label: String, value: String) {
     )
 }
 
+@Composable
 private fun InputField(
     label: String, value: String, onValueChange: (String) -> Unit, numeric: Boolean = false
 ) {
