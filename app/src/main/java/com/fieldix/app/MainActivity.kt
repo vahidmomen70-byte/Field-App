@@ -528,11 +528,11 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                 Button(
                     onClick = {
                         val pointNo = number.toIntOrNull()
-                        if (pointNo == null || geologist.isBlank() || profile.isBlank()) {
-                            message = "شماره نقطه، نام زمین‌شناس و شماره پروفیل را کامل کنید."
+                        if (pointNo == null || pointNo < 1) {
+                            message = "شماره نقطه معتبر را وارد کنید."
                         } else {
                             val point = Waypoint(
-                                number.padStart(3, '0'), date, geologist.trim(),
+                                number.padStart(3, '0'), date.trim(), geologist.trim(),
                                 profile.trim(), x.trim(), y.trim(), z.trim()
                             )
                             onSaved(point)
