@@ -186,6 +186,12 @@ private fun FieldixApp() {
     val dao = remember(database) { database.fieldixDao() }
     val scope = rememberCoroutineScope()
     var licenseStatus by remember { mutableStateOf(LicenseManager.getStatus(context)) }
+    var draftWaypoint by remember { mutableStateOf<Waypoint?>(null) }
+    val pendingLithology = remember { mutableStateListOf<LithologyRecord>() }
+    val pendingMinAlt = remember { mutableStateListOf<MinAltRecord>() }
+    val pendingStructural = remember { mutableStateListOf<StructuralRecord>() }
+    val pendingFaults = remember { mutableStateListOf<FaultRecord>() }
+    val pendingSamples = remember { mutableStateListOf<SampleDescEntity>() }
 
     LaunchedEffect(database) {
         migrateLegacyFieldData(context, database)
@@ -201,6 +207,7 @@ private fun FieldixApp() {
     val points = waypointRows.map {
         Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
     }
+    val collectionPoints = draftWaypoint?.let { draft -> points.filterNot { it.number == draft.number } + draft } ?: points
     val lithologyRecords = lithologyRows.map {
         LithologyRecord(it.waypointNo, it.lithology, it.colour, it.colourModifier, it.contact)
     }
@@ -266,76 +273,19 @@ private fun FieldixApp() {
             }
             "wp" -> WaypointScreen(
                 onBack = { page = "home" },
-                onSaved = { point ->
-                    scope.launch {
-                        dao.upsertWaypoint(
-                            WaypointEntity(point.number, point.date, point.geologist, point.profile,
-                                point.x, point.y, point.z)
-                        )
-                    }
-                }
+                onSaved = { point -> draftWaypoint = point }
             )
             "fault" -> FaultScreen(
-                points = points,
-                records = faultRecords,
+                points = collectionPoints,
+                records = faultRecords + pendingFaults,
                 onBack = { page = "home" },
-                onSaved = { record ->
-                    scope.launch {
-                        dao.insertFault(FaultEntity(
-                            waypointNo = record.waypoint, typeFault = record.typeFault,
-                            azimuth = record.azimuth, dip = record.dip,
-                            dipDirection = record.dipDirection, rake = record.rake
-                        ))
-                    }
-                }
-            )
-            "structural" -> StructuralScreen(
-                points = points,
-                records = structuralRecords,
-                onBack = { page = "home" },
-                onSaved = { record ->
-                    scope.launch {
-                        dao.insertStructural(StructuralEntity(
-                            waypointNo = record.waypoint, structure = record.structure,
-                            azimuth = record.azimuth, dip = record.dip,
-                            dipDirection = record.dipDirection, length = record.length,
-                            thickness = record.thickness
-                        ))
-                    }
-                }
-            )
-            "minalt" -> MinAltScreen(
-                points = points,
-                records = minAltRecords,
-                onBack = { page = "home" },
-                onSaved = { record ->
-                    scope.launch {
-                        dao.insertMinAlt(MinAltEntity(
-                            waypointNo = record.waypoint, mineralization = record.mineralization,
-                            altWeak = record.altWeak, altModerate = record.altModerate,
-                            altStrong = record.altStrong
-                        ))
-                    }
-                }
-            )
-            "lithology" -> LithologyScreen(
-                points = points,
-                records = lithologyRecords,
-                onBack = { page = "home" },
-                onSaved = { record ->
-                    scope.launch {
-                        dao.insertLithology(LithologyEntity(
-                            waypointNo = record.waypoint, lithology = record.lithology,
-                            colour = record.colour, colourModifier = record.colourModifier,
-                            contact = record.contact
-                        ))
-                    }
-                }
+                onSaved = { record -> pendingLithology.add(record) }
             )
             "section" -> if (selected == "SMP & DESC") {
                 SampleDescScreen(
-                    pointNumbers = points.map { it.number },
-                    dao = dao,
+                    pointNumbers = collectionPoints.map { it.number },
+                    records = sampleDescRows + pendingSamples,
+                    onAdd = { pendingSamples.add(it) },
                     onBack = { page = "home" }
                 )
             } else {
@@ -367,6 +317,23 @@ private fun FieldixApp() {
                     licenseStatus.isValid -> "لایسنس فعال"
                     licenseStatus.isTrial -> "دوره آزمایشی فعال"
                     else -> "فعال‌سازی لایسنس"
+                },
+                draftWaypoint = draftWaypoint,
+                pendingCount = pendingLithology.size + pendingMinAlt.size + pendingStructural.size + pendingFaults.size + pendingSamples.size,
+                onFinalizePoint = {
+                    val point = draftWaypoint
+                    if (point != null) scope.launch {
+                        dao.savePointBundle(
+                            WaypointEntity(point.number, point.date, point.geologist, point.profile, point.x, point.y, point.z),
+                            pendingLithology.map { LithologyEntity(waypointNo=it.waypoint, lithology=it.lithology, colour=it.colour, colourModifier=it.colourModifier, contact=it.contact) },
+                            pendingMinAlt.map { MinAltEntity(waypointNo=it.waypoint, mineralization=it.mineralization, altWeak=it.altWeak, altModerate=it.altModerate, altStrong=it.altStrong) },
+                            pendingStructural.map { StructuralEntity(waypointNo=it.waypoint, structure=it.structure, azimuth=it.azimuth, dip=it.dip, dipDirection=it.dipDirection, length=it.length, thickness=it.thickness) },
+                            pendingFaults.map { FaultEntity(waypointNo=it.waypoint, typeFault=it.typeFault, azimuth=it.azimuth, dip=it.dip, dipDirection=it.dipDirection, rake=it.rake) },
+                            pendingSamples.toList()
+                        )
+                        pendingLithology.clear(); pendingMinAlt.clear(); pendingStructural.clear()
+                        pendingFaults.clear(); pendingSamples.clear(); draftWaypoint = null
+                    }
                 }
             )
         }
@@ -390,12 +357,26 @@ private fun savePoints(context: Context, points: List<Waypoint>) {
 @Composable
 private fun HomeScreen(
     onSection: (String) -> Unit, onRecorded: () -> Unit, onExport: () -> Unit,
-    onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String
+    onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String,
+    draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
         Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = Color.LightGray, fontSize = 13.sp)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
+        if (draftWaypoint != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("پیش‌نویس نقطه ${draftWaypoint.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                    Text("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", color = LightText, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onFinalizePoint, modifier = Modifier.fillMaxWidth()) {
+                        Text("ذخیره نهایی تمام اطلاعات نقطه")
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         Text("بخش‌های برداشت", color = LightText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         LazyVerticalGrid(
@@ -544,11 +525,11 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                                 .apply()
                             number = (pointNo + 1).toString().padStart(3, '0')
                             x = ""; y = ""; z = ""
-                            message = "نقطه ${point.number} ذخیره شد."
+                            message = "اطلاعات نقطه ${point.number} آماده است؛ برای ثبت نهایی از صفحه اصلی استفاده کنید."
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("ثبت اطلاعات نقطه") }
+                ) { Text("ثبت نقطه در پیش‌نویس") }
             }
         }
         if (message.startsWith("نقطه")) {
@@ -610,7 +591,7 @@ private fun LithologyScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = points.isNotEmpty()
-                ) { Text("ذخیره اطلاعات سنگ‌شناسی") }
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
                 if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
@@ -699,7 +680,7 @@ private fun FaultScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = points.isNotEmpty()
-                ) { Text("ذخیره اطلاعات Fault") }
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
                 if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
@@ -791,7 +772,7 @@ private fun StructuralScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = points.isNotEmpty()
-                ) { Text("ذخیره اطلاعات Structural") }
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
                 if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
@@ -868,7 +849,7 @@ private fun MinAltScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = points.isNotEmpty()
-                ) { Text("ذخیره اطلاعات MIN & ALT") }
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
                 if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
