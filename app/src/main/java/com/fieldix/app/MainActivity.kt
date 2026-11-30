@@ -267,6 +267,7 @@ private fun FieldixApp() {
                         onBack = { page = "recorded" },
                         onDeletePoint = {
                             scope.launch {
+                                dao.deleteFieldPoint(selected)
                                 dao.deleteWaypoint(selected)
                                 page = "recorded"
                             }
