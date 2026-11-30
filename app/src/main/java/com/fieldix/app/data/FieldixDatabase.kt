@@ -160,6 +160,7 @@ data class FieldPointEntity(
     val faultAzimuth: String = "",
     val faultDip: String = "",
     val faultDipDirection: String = "",
+    val rake: String = "",
     val anlz: String = "",
     val anlzTyp: String = "",
     val indexMine: String = "",
@@ -329,6 +330,7 @@ interface FieldixDao {
                 faultAzimuth = fault?.azimuth.orEmpty(),
                 faultDip = fault?.dip.orEmpty(),
                 faultDipDirection = fault?.dipDirection.orEmpty(),
+                rake = fault?.rake.orEmpty(),
                 anlz = sample?.sampleId.orEmpty(),
                 anlzTyp = sample?.analysisType.orEmpty(),
                 propBhTr = sample?.property.orEmpty(),
@@ -391,6 +393,7 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     faultAzimuth TEXT NOT NULL,
     faultDip TEXT NOT NULL,
     faultDipDirection TEXT NOT NULL,
+    rake TEXT NOT NULL,
     anlz TEXT NOT NULL,
     anlzTyp TEXT NOT NULL,
     indexMine TEXT NOT NULL,
@@ -399,7 +402,7 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     description TEXT NOT NULL
 )""")
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_field_points_wptNo ON field_points(wptNo)")
-        db.execSQL("""INSERT OR IGNORE INTO field_points (fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm, lithology, colour, colourModifier, contact, alteration, weak, moderate, strong, mineral, structure, azimuth, dip, dipDirection, length, thickness, typeFault, faultAzimuth, faultDip, faultDipDirection, anlz, anlzTyp, indexMine, propBhTr, picNum, description)
+        db.execSQL("""INSERT OR IGNORE INTO field_points (fid, wptNo, date, geologist, profileNo, xUtm, yUtm, zUtm, lithology, colour, colourModifier, contact, alteration, weak, moderate, strong, mineral, structure, azimuth, dip, dipDirection, length, thickness, typeFault, faultAzimuth, faultDip, faultDipDirection, rake, anlz, anlzTyp, indexMine, propBhTr, picNum, description)
             SELECT '',
                    w.wptNo,
                    w.date,
@@ -427,6 +430,7 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
                    COALESCE((SELECT azimuth FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT dip FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT dipDirection FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT rake FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT sampleId FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    COALESCE((SELECT analysisType FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    '',
