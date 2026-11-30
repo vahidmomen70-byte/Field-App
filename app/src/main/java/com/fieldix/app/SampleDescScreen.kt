@@ -115,8 +115,8 @@ internal fun SampleDescScreen(
                     onClick = {
                         val normalized = waypoint.toIntOrNull()?.toString()?.padStart(3, '0')
                         when {
-                            normalized == null || pointNumbers.none { it.toIntOrNull()?.toString()?.padStart(3, '0') == normalized } ->
-                                message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                            normalized == null || pointNumbers.lastOrNull()?.toIntOrNull()?.toString()?.padStart(3, '0') != normalized ->
+                                message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
                             sampleId.isBlank() -> message = "Sample ID را وارد کنید."
                             property !in listOf("BH", "TR") -> message = "Prop_BH/TR فقط می‌تواند BH یا TR باشد."
                             else -> {
