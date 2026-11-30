@@ -5,7 +5,9 @@ Android field geology data collection application.
 ## Current foundation
 - Native Android app using Kotlin and Jetpack Compose
 - Dark professional theme
-- Six approved data sections
+- One unified point-entry form containing all six approved data sections
+- One Room record and one Excel row per WPT_NO
+- A single final save that stores all section values together
 - Recorded Points entry point
 - About screen with publisher details
 
@@ -17,7 +19,7 @@ Android field geology data collection application.
 - Website: Not defined
 
 ## Planned implementation stages
-Offline data storage, GPS/UTM capture, reference lists, editing recorded points, Excel 97-2003 export, and hybrid licensing.
+USGS.xlsx reference-list autocomplete remains pending the source workbook being added to the repository. Existing multi-table Room data is migrated into the unified point table; legacy tables are retained for compatibility.
 
 ## Coordinate reference and GPS capture
 - Horizontal coordinates are calculated from the device GPS latitude/longitude using WGS 84 / UTM.
