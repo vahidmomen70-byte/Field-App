@@ -945,7 +945,7 @@ private fun UnifiedPointEntryScreen(
     var anlz by rememberSaveable { mutableStateOf("") }
     var anlzTyp by rememberSaveable { mutableStateOf("") }
     var indexMine by rememberSaveable { mutableStateOf("") }
-    var propBhTr by rememberSaveable { mutableStateOf("BH") }
+    var propBhTr by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
 
     var saving by remember { mutableStateOf(false) }
@@ -993,7 +993,7 @@ private fun UnifiedPointEntryScreen(
         alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
-        anlz = ""; anlzTyp = ""; indexMine = ""; propBhTr = "BH"; description = ""
+        anlz = ""; anlzTyp = ""; indexMine = ""; propBhTr = ""; description = ""
     }
 
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -1102,9 +1102,9 @@ private fun UnifiedPointEntryScreen(
                                 modifier = Modifier.menuAnchor().fillMaxWidth()
                             )
                             ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
-                                listOf("BH", "TR").forEach { option ->
+                                listOf("", "BH", "TR").forEach { option ->
                                     DropdownMenuItem(
-                                        text = { Text(option) },
+                                        text = { Text(option.ifBlank { "بدون مقدار" }) },
                                         onClick = { propBhTr = option; propertyExpanded = false }
                                     )
                                 }
@@ -1372,11 +1372,12 @@ private fun UnifiedPointDetailsScreen(
                 }
             }
             item {
-                DetailSection("5. Fault", if (listOf(record.typeFault, record.faultAzimuth, record.faultDip, record.faultDipDirection).any { it.isNotBlank() }) 1 else 0) {
+                DetailSection("5. Fault", if (listOf(record.typeFault, record.faultAzimuth, record.faultDip, record.faultDipDirection, record.rake).any { it.isNotBlank() }) 1 else 0) {
                     DetailLine("Type_Fault", record.typeFault)
                     DetailLine("Azim_Fault", record.faultAzimuth)
                     DetailLine("Dip_Fault", record.faultDip)
                     DetailLine("Dddirection_Fault", record.faultDipDirection)
+                    DetailLine("Rake", record.rake)
                 }
             }
             item {
