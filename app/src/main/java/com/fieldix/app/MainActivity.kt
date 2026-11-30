@@ -276,6 +276,19 @@ private fun FieldixApp() {
                     )
                 }
             }
+            "entry" -> UnifiedPointEntryScreen(
+                points = points,
+                onBack = { page = "home" },
+                onSave = { record ->
+                    dao.upsertFieldPoint(record)
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putString("work_date", record.date)
+                        .putString("geologist", record.geologist)
+                        .putString("profile_no", record.profileNo)
+                        .putInt("next_wpt", (record.wptNo.toIntOrNull() ?: 0) + 1)
+                        .apply()
+                }
+            )
             "wp" -> WaypointScreen(
                 onBack = { page = "home" },
                 onSaved = { point -> draftWaypoint = point }
@@ -319,20 +332,7 @@ private fun FieldixApp() {
             }
             else -> HomeScreen(
                 onSection = {
-                    if (!licenseStatus.canCollect) {
-                        page = "license"
-                    } else if (draftWaypoint == null && it != "WP & CS") {
-                        page = "wp"
-                    } else {
-                        when (it) {
-                            "WP & CS" -> if (draftWaypoint == null) page = "wp"
-                            "Lithology" -> page = "lithology"
-                            "MIN & ALT" -> page = "minalt"
-                            "Structural" -> page = "structural"
-                            "Fault" -> page = "fault"
-                            else -> { selected = it; page = "section" }
-                        }
-                    }
+                    if (!licenseStatus.canCollect) page = "license" else page = "entry"
                 },
                 onRecorded = { page = "recorded" },
                 onExport = { page = "export" },
@@ -402,25 +402,25 @@ private fun HomeScreen(
             }
             Spacer(Modifier.height(12.dp))
         }
-        Text("بخش‌های برداشت", color = LightText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(12.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            colors = CardDefaults.cardColors(containerColor = CardSurface),
+            shape = RoundedCornerShape(18.dp)
         ) {
-            gridItems(sections) { section ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().height(112.dp)
-                        .clickable { onSection(section.name) },
-                    colors = CardDefaults.cardColors(containerColor = CardSurface),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.Center) {
-                        Text(section.name, color = MineralGreen, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(7.dp))
-                        Text(section.detail, color = LightText, fontSize = 12.sp)
-                    }
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("چرخه ثبت نقطه", color = MineralGreen, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "اطلاعات هر شش بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود.",
+                    color = LightText, fontSize = 14.sp
+                )
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = { onSection("WP & CS") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("شروع برداشت نقطه جدید")
                 }
             }
         }
@@ -890,6 +890,329 @@ private fun MinAltScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnifiedPointEntryScreen(
+    points: List<Waypoint>,
+    onBack: () -> Unit,
+    onSave: suspend (FieldPointEntity) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val today = remember { todayJalali() }
+    val suggestedNo = remember(points) {
+        val savedNext = points.maxOfOrNull { it.number.toIntOrNull() ?: 0 }?.plus(1) ?: 1
+        maxOf(savedNext, prefs.getInt("next_wpt", 1)).toString().padStart(3, '0')
+    }
+
+    var wptNo by rememberSaveable { mutableStateOf(suggestedNo) }
+    var date by rememberSaveable { mutableStateOf(today) }
+    var geologist by rememberSaveable { mutableStateOf(prefs.getString("geologist", "") ?: "") }
+    var profileNo by rememberSaveable { mutableStateOf(prefs.getString("profile_no", "") ?: "") }
+    var xUtm by rememberSaveable { mutableStateOf("") }
+    var yUtm by rememberSaveable { mutableStateOf("") }
+    var zUtm by rememberSaveable { mutableStateOf("") }
+
+    var lithology by rememberSaveable { mutableStateOf("") }
+    var colour by rememberSaveable { mutableStateOf("") }
+    var colourModifier by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf("") }
+
+    var alteration by rememberSaveable { mutableStateOf("") }
+    var weak by rememberSaveable { mutableStateOf("") }
+    var moderate by rememberSaveable { mutableStateOf("") }
+    var strong by rememberSaveable { mutableStateOf("") }
+    var mineral by rememberSaveable { mutableStateOf("") }
+
+    var structure by rememberSaveable { mutableStateOf("") }
+    var azimuth by rememberSaveable { mutableStateOf("") }
+    var dip by rememberSaveable { mutableStateOf("") }
+    var dipDirection by rememberSaveable { mutableStateOf("") }
+    var length by rememberSaveable { mutableStateOf("") }
+    var thickness by rememberSaveable { mutableStateOf("") }
+
+    var typeFault by rememberSaveable { mutableStateOf("") }
+    var faultAzimuth by rememberSaveable { mutableStateOf("") }
+    var faultDip by rememberSaveable { mutableStateOf("") }
+    var faultDipDirection by rememberSaveable { mutableStateOf("") }
+    var rake by rememberSaveable { mutableStateOf("") }
+
+    var anlz by rememberSaveable { mutableStateOf("") }
+    var anlzTyp by rememberSaveable { mutableStateOf("") }
+    var indexMine by rememberSaveable { mutableStateOf("") }
+    var propBhTr by rememberSaveable { mutableStateOf("BH") }
+    var description by rememberSaveable { mutableStateOf("") }
+
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var propertyExpanded by remember { mutableStateOf(false) }
+
+    fun normalizeAngle(raw: String, min: Int, max: Int, width: Int): String? {
+        if (raw.isBlank()) return ""
+        val value = raw.trim().toIntOrNull() ?: return null
+        if (value !in min..max) return null
+        return value.toString().padStart(width, '0')
+    }
+
+    fun fillGps() {
+        val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            message = "برای دریافت مختصات، مجوز موقعیت مکانی دقیق را فعال کنید."
+            return
+        }
+        message = "در حال دریافت مختصات GPS..."
+        requestCurrentGpsLocation(context) { location, error ->
+            if (location != null) {
+                val utm = toWgs84Utm(location.latitude, location.longitude)
+                xUtm = String.format(Locale.US, "%.2f", utm.easting)
+                yUtm = String.format(Locale.US, "%.2f", utm.northing)
+                zUtm = String.format(Locale.US, "%.2f", location.altitude)
+                message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر."
+            } else message = error ?: "دریافت موقعیت GPS ناموفق بود."
+        }
+    }
+
+    val gpsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) fillGps()
+        else message = "مجوز موقعیت مکانی صادر نشد."
+    }
+
+    fun resetForNextPoint() {
+        val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
+        wptNo = next
+        date = todayJalali()
+        xUtm = ""; yUtm = ""; zUtm = ""
+        lithology = ""; colour = ""; colourModifier = ""; contact = ""
+        alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""
+        structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
+        typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
+        anlz = ""; anlzTyp = ""; indexMine = ""; propBhTr = "BH"; description = ""
+    }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ثبت اطلاعات نقطه", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text("1. WP & CS | اطلاعات نقطه", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
+                        InputField("Date (شمسی)", date, { date = it })
+                        InputField("Geologist", geologist, { geologist = it })
+                        InputField("Profile_No", profileNo, { profileNo = it })
+                        Text("مختصات UTM", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                        InputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
+                        InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
+                        InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
+                        OutlinedButton(
+                            onClick = {
+                                val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (granted) fillGps() else gpsPermissionLauncher.launch(arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ))
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("دریافت مختصات GPS") }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text("2. Lithology | سنگ‌شناسی", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        InputField("Lithology", lithology, { lithology = it })
+                        InputField("Colour", colour, { colour = it })
+                        InputField("Colour Modifier", colourModifier, { colourModifier = it })
+                        InputField("Contact", contact, { contact = it })
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text("3. MIN & ALT | کانی‌سازی و دگرسانی", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        InputField("Altration", alteration, { alteration = it })
+                        InputField("Weak", weak, { weak = it })
+                        InputField("Moderate", moderate, { moderate = it })
+                        InputField("Strong", strong, { strong = it })
+                        InputField("Mineral", mineral, { mineral = it })
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text("4. Structural | اطلاعات ساختاری", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        InputField("Structur", structure, { structure = it })
+                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                        InputField("DDirection (000–360)", dipDirection, { dipDirection = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        InputField("Length", length, { length = it }, numeric = true)
+                        InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text("5. Fault | اطلاعات گسل", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        InputField("Type_Fault", typeFault, { typeFault = it })
+                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                        InputField("Dddirection_Fault (000–360)", faultDipDirection, { faultDipDirection = it.filter(Char::isDigit).take(3) }, numeric = true)
+                        InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Text("6. SMP & DESC | نمونه و توضیحات", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        InputField("Anlz", anlz, { anlz = it })
+                        InputField("Anlz_Typ", anlzTyp, { anlzTyp = it })
+                        InputField("Index_mine", indexMine, { indexMine = it })
+                        ExposedDropdownMenuBox(
+                            expanded = propertyExpanded,
+                            onExpandedChange = { propertyExpanded = !propertyExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = propBhTr,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Prop_BH/TR") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propertyExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
+                                listOf("BH", "TR").forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = { propBhTr = option; propertyExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = wptNo,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Pic_Num (هماهنگ با WPT_NO)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it },
+                            label = { Text("Describe") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            maxLines = 6
+                        )
+                    }
+                }
+            }
+        }
+
+        if (message.isNotBlank()) {
+            Text(message, color = MineralGreen, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
+        }
+        Button(
+            onClick = {
+                val az = normalizeAngle(azimuth, 0, 360, 3)
+                val dp = normalizeAngle(dip, 0, 90, 2)
+                val dd = normalizeAngle(dipDirection, 0, 360, 3)
+                val faz = normalizeAngle(faultAzimuth, 0, 360, 3)
+                val fdp = normalizeAngle(faultDip, 0, 90, 2)
+                val fdd = normalizeAngle(faultDipDirection, 0, 360, 3)
+                val rk = if (rake.isBlank()) "" else rake.toIntOrNull()?.takeIf { it in -90..90 }?.toString()
+                val lenOk = length.isBlank() || length.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
+                val thickOk = thickness.isBlank() || thickness.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
+
+                when {
+                    az == null || dp == null || dd == null || faz == null || fdp == null || fdd == null ->
+                        message = "زاویه‌ها خارج از محدوده مجاز هستند."
+                    rake.isNotBlank() && rk == null ->
+                        message = "Rake باید عددی بین 90- تا 90+ باشد."
+                    !lenOk || !thickOk ->
+                        message = "Length و Thickness باید عدد غیرمنفی باشند."
+                    else -> {
+                        val record = FieldPointEntity(
+                            wptNo = wptNo,
+                            date = date.trim(),
+                            geologist = geologist.trim(),
+                            profileNo = profileNo.trim(),
+                            xUtm = xUtm.trim(),
+                            yUtm = yUtm.trim(),
+                            zUtm = zUtm.trim(),
+                            lithology = lithology.trim(),
+                            colour = colour.trim(),
+                            colourModifier = colourModifier.trim(),
+                            contact = contact.trim(),
+                            alteration = alteration.trim(),
+                            weak = weak.trim(),
+                            moderate = moderate.trim(),
+                            strong = strong.trim(),
+                            mineral = mineral.trim(),
+                            structure = structure.trim(),
+                            azimuth = az ?: "",
+                            dip = dp ?: "",
+                            dipDirection = dd ?: "",
+                            length = length.trim().replace(',', '.'),
+                            thickness = thickness.trim().replace(',', '.'),
+                            typeFault = typeFault.trim(),
+                            faultAzimuth = faz ?: "",
+                            faultDip = fdp ?: "",
+                            faultDipDirection = fdd ?: "",
+                            rake = rk ?: "",
+                            anlz = anlz.trim(),
+                            anlzTyp = anlzTyp.trim(),
+                            indexMine = indexMine.trim(),
+                            propBhTr = propBhTr,
+                            picNum = wptNo,
+                            description = description.trim()
+                        )
+                        scope.launch {
+                            saving = true
+                            try {
+                                onSave(record)
+                                prefs.edit()
+                                    .putString("work_date", date.trim())
+                                    .putString("geologist", geologist.trim())
+                                    .putString("profile_no", profileNo.trim())
+                                    .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1)
+                                    .apply()
+                                message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
+                                resetForNextPoint()
+                            } catch (error: Exception) {
+                                message = "ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    }
+                }
+            },
+            enabled = !saving,
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+        ) {
+            Text(if (saving) "در حال ذخیره..." else "ذخیره نهایی نقطه و شروع نقطه بعدی")
         }
     }
 }
