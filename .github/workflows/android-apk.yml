@@ -42,9 +42,12 @@ jobs:
         id: signing
         env:
           FIELDIX_KEYSTORE_BASE64: ${{ secrets.FIELDIX_KEYSTORE_BASE64 }}
+          FIELDIX_STORE_PASSWORD: ${{ secrets.FIELDIX_STORE_PASSWORD }}
+          FIELDIX_KEY_ALIAS: ${{ secrets.FIELDIX_KEY_ALIAS }}
+          FIELDIX_KEY_PASSWORD: ${{ secrets.FIELDIX_KEY_PASSWORD }}
         shell: bash
         run: |
-          if [ -z "$FIELDIX_KEYSTORE_BASE64" ]; then
+          if [ -z "$FIELDIX_KEYSTORE_BASE64" ] || [ -z "$FIELDIX_STORE_PASSWORD" ] || [ -z "$FIELDIX_KEY_ALIAS" ] || [ -z "$FIELDIX_KEY_PASSWORD" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Release signing secrets are not configured; skipping signed release build."
             exit 0
