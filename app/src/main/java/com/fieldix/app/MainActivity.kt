@@ -279,6 +279,24 @@ private fun FieldixApp() {
                 points = collectionPoints,
                 records = faultRecords + pendingFaults,
                 onBack = { page = "home" },
+                onSaved = { record -> pendingFaults.add(record) }
+            )
+            "structural" -> StructuralScreen(
+                points = collectionPoints,
+                records = structuralRecords + pendingStructural,
+                onBack = { page = "home" },
+                onSaved = { record -> pendingStructural.add(record) }
+            )
+            "minalt" -> MinAltScreen(
+                points = collectionPoints,
+                records = minAltRecords + pendingMinAlt,
+                onBack = { page = "home" },
+                onSaved = { record -> pendingMinAlt.add(record) }
+            )
+            "lithology" -> LithologyScreen(
+                points = collectionPoints,
+                records = lithologyRecords + pendingLithology,
+                onBack = { page = "home" },
                 onSaved = { record -> pendingLithology.add(record) }
             )
             "section" -> if (selected == "SMP & DESC") {
