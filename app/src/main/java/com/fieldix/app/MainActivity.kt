@@ -597,8 +597,8 @@ private fun LithologyScreen(
                 )
                 Button(
                     onClick = {
-                        if (waypoint.isBlank() || points.none { it.number == waypoint.padStart(3, '0') }) {
-                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        if (waypoint.isBlank() || points.lastOrNull()?.number != waypoint.padStart(3, '0')) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
                         } else if (listOf(lithology, colour, colourModifier, contact).all { it.isBlank() }) {
                             message = "حداقل یکی از فیلدهای سنگ‌شناسی را وارد کنید."
                         } else {
@@ -682,8 +682,8 @@ private fun FaultScreen(
                         val dp = angle(dip, 0, 90, 2)
                         val dd = angle(dipDirection, 0, 360, 3)
                         val rk = rake.trim().toIntOrNull()
-                        if (normalized == null || points.none { it.number == normalized }) {
-                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        if (normalized == null || points.lastOrNull()?.number != normalized) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
                         } else if (typeFault.isBlank()) {
                             message = "نوع گسل را وارد کنید."
                         } else if (az == null || dp == null || dd == null) {
@@ -771,8 +771,8 @@ private fun StructuralScreen(
                         val az = angle(azimuth, 0, 360, 3)
                         val dp = angle(dip, 0, 90, 2)
                         val dd = angle(dipDirection, 0, 360, 3)
-                        if (normalized == null || points.none { it.number == normalized }) {
-                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        if (normalized == null || points.lastOrNull()?.number != normalized) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
                         } else if (structure.isBlank()) {
                             message = "نوع ساختار را وارد کنید."
                         } else if (az == null || dp == null || dd == null) {
@@ -852,8 +852,8 @@ private fun MinAltScreen(
                 Button(
                     onClick = {
                         val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
-                        if (normalized == null || points.none { it.number == normalized }) {
-                            message = "شماره نقطه باید با یکی از نقاط ثبت‌شده مطابقت داشته باشد."
+                        if (normalized == null || points.lastOrNull()?.number != normalized) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
                         } else if (listOf(mineralization, altWeak, altModerate, altStrong).all { it.isBlank() }) {
                             message = "حداقل یکی از فیلدهای کانی‌سازی یا دگرسانی را وارد کنید."
                         } else {
