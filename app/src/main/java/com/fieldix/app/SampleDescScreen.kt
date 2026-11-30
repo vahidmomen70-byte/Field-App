@@ -14,9 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fieldix.app.data.FieldixDao
 import com.fieldix.app.data.SampleDescEntity
-import kotlinx.coroutines.launch
 
 private val SampleNavy = Color(0xFF111820)
 private val SampleCard = Color(0xFF202D38)
@@ -27,11 +25,10 @@ private val SampleText = Color(0xFFF2F5F7)
 @Composable
 internal fun SampleDescScreen(
     pointNumbers: List<String>,
-    dao: FieldixDao,
+    records: List<SampleDescEntity>,
+    onAdd: (SampleDescEntity) -> Unit,
     onBack: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    val records by dao.observeSampleDesc().collectAsState(initial = emptyList())
     val sampleIds by dao.observeSampleIds().collectAsState(initial = emptyList())
     var waypoint by rememberSaveable { mutableStateOf(pointNumbers.lastOrNull().orEmpty()) }
     var sampleId by rememberSaveable { mutableStateOf(sampleIds.lastOrNull().orEmpty()) }
@@ -131,15 +128,15 @@ internal fun SampleDescScreen(
                                     picNum = normalized,
                                     description = description
                                 )
-                                scope.launch { dao.insertSampleDesc(record) }
+                                onAdd(record)
                                 analysisType = ""
                                 description = ""
-                                message = "اطلاعات نمونه $sampleId برای نقطه $normalized ثبت شد."
+                                message = "اطلاعات نمونه $sampleId به پیش‌نویس نقطه $normalized اضافه شد."
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(), enabled = pointNumbers.isNotEmpty()
-                ) { Text("ذخیره اطلاعات SMP & DESC") }
+                ) { Text("افزودن نمونه به پیش‌نویس نقطه") }
                 if (message.isNotBlank()) Text(message, color = SampleGreen, fontSize = 12.sp)
                 Spacer(Modifier.height(10.dp))
                 Text("سوابق ثبت‌شده", color = SampleGreen, fontWeight = FontWeight.SemiBold)
