@@ -232,6 +232,23 @@ interface FieldixDao {
     @Insert
     suspend fun insertSampleDesc(record: SampleDescEntity): Long
 
+    @Transaction
+    suspend fun savePointBundle(
+        point: WaypointEntity,
+        lithology: List<LithologyEntity>,
+        minAlt: List<MinAltEntity>,
+        structural: List<StructuralEntity>,
+        faults: List<FaultEntity>,
+        samples: List<SampleDescEntity>
+    ) {
+        upsertWaypoint(point)
+        lithology.forEach { insertLithology(it) }
+        minAlt.forEach { insertMinAlt(it) }
+        structural.forEach { insertStructural(it) }
+        faults.forEach { insertFault(it) }
+        samples.forEach { insertSampleDesc(it) }
+    }
+
     @Query("DELETE FROM sample_desc_records WHERE id = :id")
     suspend fun deleteSampleDesc(id: Long)
 
