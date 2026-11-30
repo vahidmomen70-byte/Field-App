@@ -222,7 +222,7 @@ private fun FieldixApp() {
         StructuralRecord(it.wptNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
     }
     val faultRecords = fieldPointRows.map {
-        FaultRecord(it.wptNo, it.typeFault, it.faultAzimuth, it.faultDip, it.faultDipDirection, "")
+        FaultRecord(it.wptNo, it.typeFault, it.faultAzimuth, it.faultDip, it.faultDipDirection, it.rake)
     }
     val sampleDescRows = fieldPointRows.map {
         SampleDescEntity(
