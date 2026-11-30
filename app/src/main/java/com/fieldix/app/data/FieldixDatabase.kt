@@ -415,31 +415,31 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
                    w.xUtm,
                    w.yUtm,
                    w.zUtm,
-                   (SELECT lithology FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT colour FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT colourModifier FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT contact FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   COALESCE((SELECT lithology FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT colour FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT colourModifier FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT contact FROM lithology_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    '',
-                   (SELECT altWeak FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT altModerate FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT altStrong FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT mineralization FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT structure FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT azimuth FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT dip FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT dipDirection FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT length FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT thickness FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT typeFault FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT azimuth FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT dip FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT dipDirection FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT sampleId FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT analysisType FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
+                   COALESCE((SELECT altWeak FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT altModerate FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT altStrong FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT mineralization FROM min_alt_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT structure FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT azimuth FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT dip FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT dipDirection FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT length FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT thickness FROM structural_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT typeFault FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT azimuth FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT dip FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT dipDirection FROM fault_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT sampleId FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT analysisType FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
                    '',
-                   (SELECT property FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT picNum FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1),
-                   (SELECT description FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1)
+                   COALESCE((SELECT property FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT picNum FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), ''),
+                   COALESCE((SELECT description FROM sample_desc_records WHERE waypointNo=w.wptNo ORDER BY id LIMIT 1), '')
             FROM waypoints AS w""")
     }
 }
@@ -554,6 +554,49 @@ suspend fun migrateLegacyFieldData(context: Context, database: FieldixDatabase) 
                     // Ignore a malformed legacy row; leave its original value in preferences.
                 }
             }
+        }
+
+        // Build the unified one-row-per-waypoint table after legacy preferences are imported.
+        dao.getWaypoints().forEach { point ->
+            val lith = dao.getAllLithology().firstOrNull { it.waypointNo == point.wptNo }
+            val min = dao.getAllMinAlt().firstOrNull { it.waypointNo == point.wptNo }
+            val struct = dao.getAllStructural().firstOrNull { it.waypointNo == point.wptNo }
+            val fault = dao.getAllFaults().firstOrNull { it.waypointNo == point.wptNo }
+            val sample = dao.getAllSampleDesc().firstOrNull { it.waypointNo == point.wptNo }
+            dao.upsertFieldPoint(
+                FieldPointEntity(
+                    wptNo = point.wptNo,
+                    date = point.date,
+                    geologist = point.geologist,
+                    profileNo = point.profileNo,
+                    xUtm = point.xUtm,
+                    yUtm = point.yUtm,
+                    zUtm = point.zUtm,
+                    lithology = lith?.lithology.orEmpty(),
+                    colour = lith?.colour.orEmpty(),
+                    colourModifier = lith?.colourModifier.orEmpty(),
+                    contact = lith?.contact.orEmpty(),
+                    mineral = min?.mineralization.orEmpty(),
+                    weak = min?.altWeak.orEmpty(),
+                    moderate = min?.altModerate.orEmpty(),
+                    strong = min?.altStrong.orEmpty(),
+                    structure = struct?.structure.orEmpty(),
+                    azimuth = struct?.azimuth.orEmpty(),
+                    dip = struct?.dip.orEmpty(),
+                    dipDirection = struct?.dipDirection.orEmpty(),
+                    length = struct?.length.orEmpty(),
+                    thickness = struct?.thickness.orEmpty(),
+                    typeFault = fault?.typeFault.orEmpty(),
+                    faultAzimuth = fault?.azimuth.orEmpty(),
+                    faultDip = fault?.dip.orEmpty(),
+                    faultDipDirection = fault?.dipDirection.orEmpty(),
+                    anlz = sample?.sampleId.orEmpty(),
+                    anlzTyp = sample?.analysisType.orEmpty(),
+                    propBhTr = sample?.property.orEmpty(),
+                    picNum = sample?.picNum.orEmpty(),
+                    description = sample?.description.orEmpty()
+                )
+            )
         }
 
         dao.saveMigrationState(MigrationStateEntity(migrationKey, System.currentTimeMillis()))
