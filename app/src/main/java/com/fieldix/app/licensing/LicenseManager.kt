@@ -32,15 +32,15 @@ object LicenseManager {
     // Public verification key only. Never include the private signing key in the APK or repository.
     private const val PUBLIC_KEY_PEM = """
 -----BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvaqqhDwjPlz3MUAkrLto
-o1kKnPCYi80sis0p2RMevMLZ4VDEWY9muarqt3DKkpBd+4t5LHXKxnm55CHl68j4
-qoquh6FB+0o0TWsc6kiWlV/7wucLh6yuQQHI3zVEGilRRpSYT8A+QsxOk+pMEU9O
-7Ng8YnBY+9HDGfu6/OGvFmPLbgeGPHJaIa5VtLJfxTuhnuW0tz7niI8KzXHrRZiP
-7XSB6XXDduriShtrGq1NeWTmdb3r0iAt7eF9/rzo0rmoatLTfU8cRSIVlq6fWmmY
-v03mHoT3yljKspvHpRAPfOXj/vRsk6pTCAS37ROZS+26APKNoS6aJJUOpIJvYyPp
-WFY7F9uq5s0UcbBSaa9wb7SGvvQzs9Ublo50wMD6qoB0fD+bfN+0M5RfTYYdksNq
-WMHBvC3nuyImcbg4s5SwC4MSUcuwlfy3LXBFdPm1+yEJRH8e6zG9kfB7KVwRulq8
-Aaav3fm5SzfCUyoy9elY5YV0Jr+8r0QvCl/vTWWyBlKFAgMBAAE=
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxxjMdhKmIGbdl1mLBBBC
+dCqkS/0d7MjQ5PrS2Pzf0Mys9bm9lkuvoL9tLB0oWnu4qSkcch07E3PW6BIyJD0S
+yCLdoMYMNIYhX1tB6//rH3AVDia9gFOO3/ochKVCXi/DYHf+5linHJ9NllJE4qMH
+Sc4pXuyWGXJUNwDylCvTgzHkcGLINh6Lbd8wSlHZ6uVjKTln/2uG6mnmLWQG8LaV
+LrnVu+6Y2aXCuosv+Oviq6LRgkPjJ0bdtCel4ecBklESyNtwVPyiKtRVv4yEn4rq
+d6xQc/CYbjA44tQCTXwX2o8tBZIVi1B2Hqzp590BPsyU6BcGAs3A5n2zNs8+oYE/
+/uSV2SJfJgeFnbnfcBubBIyvvoXJ8amKTNXj8frgs9qU13fn+/HvplT87AaxoLcZ
+vpCl0omMMAetY0AERih0dsuNmdsCeKobNQR8LoxaTSK3z16sq078LVnKmIU5+6ok
+QtbdQ4F18KqJVW0obqFb5gXWGC0u2V8QssPBC8+avNNLAgMBAAE=
 -----END PUBLIC KEY-----
     """
 
