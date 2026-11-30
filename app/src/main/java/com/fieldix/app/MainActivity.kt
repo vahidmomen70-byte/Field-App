@@ -720,7 +720,7 @@ private fun FaultScreen(
                 Text("جهت و شیب گسل", color = MineralGreen, fontWeight = FontWeight.SemiBold)
                 InputField("Azim_Fault (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                 InputField("Dip_Fault (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
-                InputField("Dddirection_Fault (000–360)", dipDirection, { dipDirection = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", dipDirection)
                 InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                 Text(
                     "Type_Fault در نسخه نهایی فقط از انواع گسل موجود در Structure-Type پیشنهاد می‌شود؛ ورود دستی فعلاً فعال است.",
@@ -808,7 +808,7 @@ private fun StructuralScreen(
                 Text("جهت و شیب", color = MineralGreen, fontWeight = FontWeight.SemiBold)
                 InputField("Azimuth (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
                 InputField("Dip (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
-                InputField("DDirection (000–360)", dipDirection, { dipDirection = it.filter { ch -> ch.isDigit() }.take(3) }, numeric = true)
+                ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
                 Text("ابعاد (متر)", color = MineralGreen, fontWeight = FontWeight.SemiBold)
                 InputField("Length", length, { length = it }, numeric = true)
                 InputField("Thickness", thickness, { thickness = it }, numeric = true)
@@ -1141,11 +1141,10 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Altration", alteration, { alteration = it })
-                        InputField("Weak", weak, { weak = it })
-                        InputField("Moderate", moderate, { moderate = it })
-                        InputField("Strong", strong, { strong = it })
-                        InputField("Mineral", mineral, { mineral = it })
+                        InputField("Mineralization", mineral, { mineral = it })
+                        InputField("Alt_Weak", weak, { weak = it })
+                        InputField("Alt_Modrate", moderate, { moderate = it })
+                        InputField("Alt_Strong", strong, { strong = it })
                     }
                 }
             }
