@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var message by remember { mutableStateOf("خروجی شامل شش شیت استاندارد FIELDIX و تمام رکوردهای ذخیره‌شده است.") }
+    var message by remember { mutableStateOf("خروجی شامل یک جدول یکپارچه FIELDIX است؛ هر نقطه در یک ردیف و تمام اطلاعات شش بخش در همان ردیف قرار می‌گیرند.") }
     var busy by remember { mutableStateOf(false) }
 
     val createDocument = rememberLauncherForActivityResult(
@@ -51,7 +51,7 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             color = Color(0xFFF2F5F7), fontSize = 14.sp
         )
         Text(
-            "شیت‌ها: WP & CS، Lithology، MIN & ALT، Structural، Fault و SMP & DESC",
+            "ساختار خروجی: یک شیت FIELDIX با تمام ستون‌های اطلاعاتی؛ FID و Id نیز در خروجی حفظ می‌شوند.",
             color = Color.LightGray, fontSize = 13.sp
         )
         Button(
