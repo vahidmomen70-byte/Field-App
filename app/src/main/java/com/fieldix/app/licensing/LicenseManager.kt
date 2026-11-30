@@ -136,7 +136,17 @@ Aaav3fm5SzfCUyoy9elY5YV0Jr+8r0QvCl/vTWWyBlKFAgMBAAE=
 
             val payload = JSONObject(String(payloadBytes, Charsets.UTF_8))
             if (payload.optString("product") != "FIELDIX") return null
-            if (payload.optString("deviceId") != getDeviceId(context)) return null
+            val currentDeviceId = getDeviceId(context)
+            val allowedDevices = payload.optJSONArray("deviceIds")
+            val deviceIsAuthorized = if (allowedDevices != null) {
+                (0 until allowedDevices.length()).any { index ->
+                    allowedDevices.optString(index) == currentDeviceId
+                }
+            } else {
+                // Backward compatibility with single-device licenses issued by older versions.
+                payload.optString("deviceId") == currentDeviceId
+            }
+            if (!deviceIsAuthorized) return null
             val expiresAt = payload.optLong("expiresAt", -1L)
             if (expiresAt < 0L) return null
             if (expiresAt != 0L && System.currentTimeMillis() > expiresAt) return null
