@@ -31,10 +31,39 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: FIELDIX-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Prepare release signing
+        id: signing
+        env:
+          FIELDIX_KEYSTORE_BASE64: ${{ secrets.FIELDIX_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          if [ -z "$FIELDIX_KEYSTORE_BASE64" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets are not configured; skipping signed release build."
+            exit 0
+          fi
+          echo "$FIELDIX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/FIELDIX-release.jks"
+          echo "FIELDIX_KEYSTORE_FILE=$RUNNER_TEMP/FIELDIX-release.jks" >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Build signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          FIELDIX_STORE_PASSWORD: ${{ secrets.FIELDIX_STORE_PASSWORD }}
+          FIELDIX_KEY_ALIAS: ${{ secrets.FIELDIX_KEY_ALIAS }}
+          FIELDIX_KEY_PASSWORD: ${{ secrets.FIELDIX_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+      - name: Upload signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: FIELDIX-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
