@@ -32,7 +32,7 @@ suspend fun exportFieldixXls(
             "X_UTM", "Y_UTM", "Z_UTM", "Lithology", "colour", "colour Modifier",
             "Contact", "Altration", "Weak", "Moderate", "Strong", "Mineral",
             "Structur", "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
-            "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault",
+            "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault", "Rake",
             "Anlz", "Anlz_Typ", "Index_mine", "Prop_BH/TR", "Pic_Num", "Describe"
         ))
 
@@ -44,7 +44,7 @@ suspend fun exportFieldixXls(
                 row.alteration, row.weak, row.moderate, row.strong, row.mineral,
                 row.structure, row.azimuth, row.dip, row.dipDirection, row.length,
                 row.thickness, row.typeFault, row.faultAzimuth, row.faultDip,
-                row.faultDipDirection, row.anlz, row.anlzTyp, row.indexMine,
+                row.faultDipDirection, row.rake, row.anlz, row.anlzTyp, row.indexMine,
                 row.propBhTr, row.picNum, row.description
             ))
         }
