@@ -16,11 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fieldix.app.data.SampleDescEntity
 
-private val SampleNavy = Color(0xFF111820)
-private val SampleCard = Color(0xFF202D38)
-private val SampleGreen = Color(0xFF8ED7B5)
-private val SampleText = Color(0xFFF2F5F7)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SampleDescScreen(
@@ -29,9 +24,13 @@ internal fun SampleDescScreen(
     onAdd: (SampleDescEntity) -> Unit,
     onBack: () -> Unit
 ) {
-    val sampleIds = remember(records) { records.map { it.sampleId }.distinct().sorted() }
+    val SampleNavy = MaterialTheme.colorScheme.background
+    val SampleCard = MaterialTheme.colorScheme.surfaceVariant
+    val SampleGreen = MaterialTheme.colorScheme.primary
+    val SampleText = MaterialTheme.colorScheme.onBackground
+    val sampleIds = remember(records) { records.map { it.sampleId }.filter { it.isNotBlank() }.distinct().sorted() }
     var waypoint by rememberSaveable { mutableStateOf(pointNumbers.lastOrNull().orEmpty()) }
-    var sampleId by rememberSaveable { mutableStateOf(sampleIds.lastOrNull().orEmpty()) }
+    var sampleId by rememberSaveable { mutableStateOf("") }
     var analysisType by rememberSaveable { mutableStateOf("") }
     var property by rememberSaveable { mutableStateOf("BH") }
     var description by rememberSaveable { mutableStateOf("") }
