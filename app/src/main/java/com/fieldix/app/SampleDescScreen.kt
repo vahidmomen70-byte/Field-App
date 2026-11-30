@@ -29,7 +29,7 @@ internal fun SampleDescScreen(
     onAdd: (SampleDescEntity) -> Unit,
     onBack: () -> Unit
 ) {
-    val sampleIds by dao.observeSampleIds().collectAsState(initial = emptyList())
+    val sampleIds = remember(records) { records.map { it.sampleId }.distinct().sorted() }
     var waypoint by rememberSaveable { mutableStateOf(pointNumbers.lastOrNull().orEmpty()) }
     var sampleId by rememberSaveable { mutableStateOf(sampleIds.lastOrNull().orEmpty()) }
     var analysisType by rememberSaveable { mutableStateOf("") }
