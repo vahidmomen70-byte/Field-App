@@ -4,6 +4,7 @@ import argparse
 import base64
 import json
 import uuid
+import getpass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -56,7 +57,8 @@ def main():
 
     payload_segment = b64url(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
     key_data = Path(args.private_key).read_bytes()
-    private_key = serialization.load_pem_private_key(key_data, password=None)
+    key_password = getpass.getpass("Private key passphrase: ").encode("utf-8")
+    private_key = serialization.load_pem_private_key(key_data, password=key_password)
     signature = private_key.sign(
         payload_segment.encode("ascii"),
         padding.PKCS1v15(),
