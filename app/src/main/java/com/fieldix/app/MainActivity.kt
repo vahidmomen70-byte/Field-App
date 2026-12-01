@@ -265,6 +265,31 @@ private fun FieldixApp() {
                 selectedTheme = selectedTheme, fontScale = fontScale,
                 onThemeChange = { selectedTheme = it; settingsPrefs.edit().putString("theme_mode", it).apply() },
                 onFontScaleChange = { fontScale = it; settingsPrefs.edit().putFloat("font_scale", it).apply() },
+                onResetData = {
+                    scope.launch {
+                        dao.clearAllFieldData()
+                        settingsPrefs.edit()
+                            .remove(POINTS_KEY)
+                            .remove(LITHOLOGY_KEY)
+                            .remove(MIN_ALT_KEY)
+                            .remove(STRUCTURAL_KEY)
+                            .remove(FAULT_KEY)
+                            .remove("sample_desc_records")
+                            .remove("work_date")
+                            .remove("geologist")
+                            .remove("profile_no")
+                            .putInt("next_wpt", 1)
+                            .apply()
+                        draftWaypoint = null
+                        pendingLithology.clear()
+                        pendingMinAlt.clear()
+                        pendingStructural.clear()
+                        pendingFaults.clear()
+                        pendingSamples.clear()
+                        selected = ""
+                        page = "home"
+                    }
+                },
                 onBack = { page = "home" }
             )
             "export" -> ExcelExportScreen(
@@ -1906,8 +1931,10 @@ private fun isLeap(year: Int): Boolean =
 @Composable
 private fun SettingsScreen(
     selectedTheme: String, fontScale: Float,
-    onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit, onBack: () -> Unit
+    onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit,
+    onResetData: () -> Unit, onBack: () -> Unit
 ) {
+    var showResetDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Navy).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("تنظیمات FIELDIX", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -1933,6 +1960,40 @@ private fun SettingsScreen(
             Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
         }
         Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("مدیریت اطلاعات", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text(
+            "برای شروع یک پروژه یا برداشت جدید، می‌توانید تمام اطلاعات ثبت‌شده را پاک کنید. پیش از این کار، در صورت نیاز خروجی Excel بگیرید.",
+            color = SecondaryText, fontSize = 12.sp
+        )
+        OutlinedButton(
+            onClick = { showResetDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
+        ) {
+            Text("بازنشانی همه داده‌ها")
+        }
+    }
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text("تأیید بازنشانی اطلاعات") },
+            text = {
+                Text("تمام نقاط برداشت‌شده و اطلاعات سنگ‌شناسی، کانی‌سازی، دگرسانی، ساختاری، گسل، نمونه‌ها و توضیحات برای همیشه حذف می‌شوند. این عملیات قابل بازگشت نیست. تنظیمات ظاهری و لایسنس حفظ می‌شوند. آیا ادامه می‌دهید؟")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetDialog = false
+                    onResetData()
+                }) { Text("بله، حذف همه داده‌ها", color = Color(0xFFE57373)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) { Text("انصراف") }
+            },
+            containerColor = CardSurface,
+            titleContentColor = LightText,
+            textContentColor = LightText
+        )
     }
 }
 
