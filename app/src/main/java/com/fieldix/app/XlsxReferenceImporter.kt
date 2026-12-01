@@ -16,7 +16,7 @@ internal object XlsxReferenceImporter {
 
     data class Result(val fileName: String, val values: Map<String, List<ReferenceOption>>)
 
-    fun import(context: Context, uri: Uri): Result {
+    fun importWorkbook(context: Context, uri: Uri): Result {
         val target = File(context.filesDir, FILE_NAME)
         context.contentResolver.openInputStream(uri).use { input ->
             requireNotNull(input) { "امکان خواندن فایل انتخاب‌شده وجود ندارد." }
