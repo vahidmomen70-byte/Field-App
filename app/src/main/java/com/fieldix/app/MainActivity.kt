@@ -1383,6 +1383,7 @@ private fun CheckValue(label: String, value: String, onCheckedChange: (Boolean) 
     }
 }
 
+@Composable
 private fun InputField(
     label: String, value: String, onValueChange: (String) -> Unit, numeric: Boolean = false
 ) {
