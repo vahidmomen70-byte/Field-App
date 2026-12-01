@@ -41,6 +41,9 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.widget.Toast
 import com.fieldix.app.data.FieldixDatabase
 import com.fieldix.app.data.FieldixDao
 import com.fieldix.app.data.WaypointEntity
@@ -209,6 +212,29 @@ private fun FieldixApp() {
     val database = remember(context) { FieldixDatabase.getInstance(context) }
     val dao = remember(database) { database.fieldixDao() }
     val scope = rememberCoroutineScope()
+    var referenceFileName by rememberSaveable {
+        mutableStateOf(settingsPrefs.getString("reference_file_name", "") ?: "")
+    }
+    val referencePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) { XlsxReferenceImporter.import(context, uri) }
+                }.onSuccess { imported ->
+                    FieldixReferenceData.setImported(imported.values)
+                    referenceFileName = "فایل مرجع انتخاب‌شده"
+                    settingsPrefs.edit().putString("reference_file_name", referenceFileName).apply()
+                    Toast.makeText(context, "فهرست‌های فایل مرجع با موفقیت بارگذاری شد.", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "خواندن فایل مرجع ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    LaunchedEffect(context) {
+        val savedReferences = withContext(Dispatchers.IO) { XlsxReferenceImporter.loadSaved(context) }
+        if (savedReferences != null) FieldixReferenceData.setImported(savedReferences)
+    }
     var licenseStatus by remember { mutableStateOf(LicenseManager.getStatus(context)) }
     var draftWaypoint by remember { mutableStateOf<Waypoint?>(null) }
     val pendingLithology = remember { mutableStateListOf<LithologyRecord>() }
@@ -263,6 +289,13 @@ private fun FieldixApp() {
             "about" -> AboutScreen { page = "home" }
             "settings" -> SettingsScreen(
                 selectedTheme = selectedTheme, fontScale = fontScale,
+                referenceFileName = referenceFileName,
+                onImportReference = {
+                    referencePicker.launch(arrayOf(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel"
+                    ))
+                },
                 onThemeChange = { selectedTheme = it; settingsPrefs.edit().putString("theme_mode", it).apply() },
                 onFontScaleChange = { fontScale = it; settingsPrefs.edit().putFloat("font_scale", it).apply() },
                 onResetData = {
@@ -1931,6 +1964,7 @@ private fun isLeap(year: Int): Boolean =
 @Composable
 private fun SettingsScreen(
     selectedTheme: String, fontScale: Float,
+    referenceFileName: String, onImportReference: () -> Unit,
     onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit,
     onResetData: () -> Unit, onBack: () -> Unit
 ) {
@@ -1960,6 +1994,15 @@ private fun SettingsScreen(
             Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
         }
         Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("مدیریت فایل مرجع", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (referenceFileName.isBlank()) "هنوز فایل مرجعی انتخاب نشده است." else "فایل مرجع ذخیره‌شده و آماده استفاده است.",
+            color = SecondaryText, fontSize = 12.sp
+        )
+        OutlinedButton(onClick = onImportReference, modifier = Modifier.fillMaxWidth()) {
+            Text(if (referenceFileName.isBlank()) "انتخاب فایل Excel" else "جایگزینی فایل مرجع")
+        }
         HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
         Text("مدیریت اطلاعات", color = LightText, fontWeight = FontWeight.SemiBold)
         Text(
