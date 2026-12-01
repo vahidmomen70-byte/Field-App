@@ -219,7 +219,7 @@ private fun FieldixApp() {
         if (uri != null) {
             scope.launch {
                 runCatching {
-                    withContext(Dispatchers.IO) { XlsxReferenceImporter.import(context, uri) }
+                    withContext(Dispatchers.IO) { XlsxReferenceImporter.importWorkbook(context, uri) }
                 }.onSuccess { imported ->
                     FieldixReferenceData.setImported(imported.values)
                     referenceFileName = "فایل مرجع انتخاب‌شده"
