@@ -164,7 +164,7 @@ data class FieldPointEntity(
     @ColumnInfo(defaultValue = "''") val rake: String = "",
     val anlz: String = "",
     val anlzTyp: String = "",
-    val indexMine: String = "",
+    @ColumnInfo(defaultValue = "''") val indexMine: String = "",
     val propBhTr: String = "",
     val picNum: String = "",
     val description: String = ""
