@@ -1144,9 +1144,9 @@ private fun UnifiedPointEntryScreen(
                 AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Altration", alteration, { alteration = it }, FieldixReferenceData.get("alteration"))
-                        InputField("Weak", weak, { weak = it })
-                        InputField("Moderate", moderate, { moderate = it })
-                        InputField("Strong", strong, { strong = it })
+                        InputField("Alt_Weak", weak, { weak = it })
+                        InputField("Alt_Modrate", moderate, { moderate = it })
+                        InputField("Alt_Strong", strong, { strong = it })
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Index_mine", indexMine, { indexMine = it }, FieldixReferenceData.get("occurrence"))
                     }
