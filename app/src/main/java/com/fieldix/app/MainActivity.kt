@@ -1341,7 +1341,6 @@ private fun ReadOnlyInputField(label: String, value: String) {
     )
 }
 
-@Composable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReferenceDropdown(
