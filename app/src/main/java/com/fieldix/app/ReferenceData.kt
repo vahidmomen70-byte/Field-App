@@ -29,6 +29,9 @@ internal object FieldixReferenceData {
             "typeFault" -> "structure"
             else -> key
         }
+        imported?.get(legacyKey)?.takeIf { it.isNotEmpty() }?.let { legacy ->
+            return if (key == "typeFault") legacy.filter { it.name.contains("fault", true) } else legacy
+        }
         val array = data.optJSONArray(legacyKey) ?: return emptyList()
         return buildList {
             for (i in 0 until array.length()) {
