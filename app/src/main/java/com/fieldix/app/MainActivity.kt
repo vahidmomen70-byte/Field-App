@@ -1143,10 +1143,31 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        ReferenceDropdown("Altration", alteration, { alteration = it }, FieldixReferenceData.get("alteration"))
-                        ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("intensity"))
-                        ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("intensity"))
-                        ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("intensity"))
+                        ReferenceDropdown(
+                            "Altration", alteration,
+                            {
+                                if (it != alteration) {
+                                    alteration = it
+                                    weak = ""
+                                    moderate = ""
+                                    strong = ""
+                                }
+                            },
+                            FieldixReferenceData.get("alteration")
+                        )
+                        val alterationIntensityOptions = if (alteration.isBlank()) {
+                            emptyList()
+                        } else {
+                            FieldixReferenceData.get("intensity")
+                        }
+                        ReferenceDropdown("Alt_Weak", weak, { weak = it }, alterationIntensityOptions)
+                        ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, alterationIntensityOptions)
+                        ReferenceDropdown("Alt_Strong", strong, { strong = it }, alterationIntensityOptions)
+                        Text(
+                            if (alteration.isBlank()) "ابتدا نوع دگرسانی را انتخاب کنید تا فهرست شدت آن فعال شود."
+                            else "شدت‌ها از فهرست مرجع و در ارتباط با دگرسانی انتخاب‌شده ارائه می‌شوند.",
+                            color = SecondaryText, fontSize = 11.sp
+                        )
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Index_mine", indexMine, { indexMine = it }, FieldixReferenceData.get("occurrence"))
                     }
