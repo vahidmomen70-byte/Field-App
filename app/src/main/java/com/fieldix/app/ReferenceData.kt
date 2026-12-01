@@ -18,12 +18,18 @@ internal object FieldixReferenceData {
     @Volatile private var imported: Map<String, List<ReferenceOption>>? = null
 
     fun setImported(values: Map<String, List<ReferenceOption>>?) {
-        imported = values
+        if (values == null) return
+        imported = imported.orEmpty() + values
     }
 
     fun get(key: String): List<ReferenceOption> {
         imported?.get(key)?.takeIf { it.isNotEmpty() }?.let { return it }
-        val array = data.optJSONArray(key) ?: return emptyList()
+        val legacyKey = when (key) {
+            "alterationWeak", "alterationModerate", "alterationStrong" -> "alteration"
+            "typeFault" -> "structure"
+            else -> key
+        }
+        val array = data.optJSONArray(legacyKey) ?: return emptyList()
         return buildList {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
