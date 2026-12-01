@@ -96,6 +96,17 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class Section(val name: String, val detail: String)
+private val referenceListDefinitions = listOf(
+    "rock" to "Lithology | سنگ‌شناسی",
+    "color" to "Colour | رنگ",
+    "colorModifier" to "Colour Modifier | اصلاح‌کننده رنگ",
+    "mineral" to "Mineral | کانی",
+    "alterationWeak" to "Alt_Weak | دگرسانی ضعیف",
+    "alterationModerate" to "Alt_Modrate | دگرسانی متوسط",
+    "alterationStrong" to "Alt_Strong | دگرسانی شدید",
+    "structure" to "Structur | ساختار",
+    "typeFault" to "Type_Fault | نوع گسل"
+)
 private val sections = listOf(
     Section("WP & CS", "نقاط برداشت و مختصات"),
     Section("Lithology", "سنگ‌شناسی و تماس‌ها"),
@@ -212,21 +223,28 @@ private fun FieldixApp() {
     val database = remember(context) { FieldixDatabase.getInstance(context) }
     val dao = remember(database) { database.fieldixDao() }
     val scope = rememberCoroutineScope()
-    var referenceFileName by rememberSaveable {
-        mutableStateOf(settingsPrefs.getString("reference_file_name", "") ?: "")
+    val referenceFileNames = remember(context) {
+        mutableStateMapOf<String, String>().apply {
+            referenceListDefinitions.forEach { (key, _) ->
+                val saved = settingsPrefs.getString("reference_file_" + key, "") ?: ""
+                if (saved.isNotBlank()) put(key, saved)
+            }
+        }
     }
+    var activeReferenceKey by rememberSaveable { mutableStateOf("rock") }
     val referencePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            val targetKey = activeReferenceKey
             scope.launch {
                 runCatching {
-                    withContext(Dispatchers.IO) { XlsxReferenceImporter.importWorkbook(context, uri) }
+                    withContext(Dispatchers.IO) { XlsxReferenceImporter.importList(context, uri, targetKey) }
                 }.onSuccess { imported ->
                     FieldixReferenceData.setImported(imported.values)
-                    referenceFileName = "فایل مرجع انتخاب‌شده"
-                    settingsPrefs.edit().putString("reference_file_name", referenceFileName).apply()
-                    Toast.makeText(context, "فهرست‌های فایل مرجع با موفقیت بارگذاری شد.", Toast.LENGTH_LONG).show()
+                    referenceFileNames[targetKey] = imported.fileName
+                    settingsPrefs.edit().putString("reference_file_" + targetKey, imported.fileName).apply()
+                    Toast.makeText(context, "فهرست این بخش با موفقیت بارگذاری شد.", Toast.LENGTH_LONG).show()
                 }.onFailure { error ->
-                    Toast.makeText(context, error.message ?: "خواندن فایل مرجع ناموفق بود.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, error.message ?: "خواندن فهرست ناموفق بود.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -289,8 +307,9 @@ private fun FieldixApp() {
             "about" -> AboutScreen { page = "home" }
             "settings" -> SettingsScreen(
                 selectedTheme = selectedTheme, fontScale = fontScale,
-                referenceFileName = referenceFileName,
-                onImportReference = {
+                referenceFileNames = referenceFileNames,
+                onImportReference = { key ->
+                    activeReferenceKey = key
                     referencePicker.launch(arrayOf(
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         "application/vnd.ms-excel"
@@ -1202,9 +1221,9 @@ private fun UnifiedPointEntryScreen(
                 AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
-                        ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alteration"))
-                        ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("alteration"))
-                        ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("alteration"))
+                        ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
+                        ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
+                        ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
                     }
                 }
             }
@@ -1223,7 +1242,7 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "5. Fault | اطلاعات گسل", expanded = expandedSection == 5, onToggle = { expandedSection = if (expandedSection == 5) 0 else 5 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("structure").filter { option -> option.name.contains("Fault", ignoreCase = true) })
+                        ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
                         InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
                         InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
                         ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", faultDipDirection)
@@ -1964,7 +1983,7 @@ private fun isLeap(year: Int): Boolean =
 @Composable
 private fun SettingsScreen(
     selectedTheme: String, fontScale: Float,
-    referenceFileName: String, onImportReference: () -> Unit,
+    referenceFileNames: Map<String, String>, onImportReference: (String) -> Unit,
     onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit,
     onResetData: () -> Unit, onBack: () -> Unit
 ) {
@@ -1995,13 +2014,30 @@ private fun SettingsScreen(
         }
         Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
         HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
-        Text("مدیریت فایل مرجع", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text("مدیریت فهرست‌ها", color = LightText, fontWeight = FontWeight.SemiBold)
         Text(
-            if (referenceFileName.isBlank()) "هنوز فایل مرجعی انتخاب نشده است." else "فایل مرجع ذخیره‌شده و آماده استفاده است.",
+            "برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کن. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد.",
             color = SecondaryText, fontSize = 12.sp
         )
-        OutlinedButton(onClick = onImportReference, modifier = Modifier.fillMaxWidth()) {
-            Text(if (referenceFileName.isBlank()) "انتخاب فایل Excel" else "جایگزینی فایل مرجع")
+        referenceListDefinitions.forEach { (key, label) ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = CardSurface)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (referenceFileNames[key].isNullOrBlank()) "فایلی برای این فهرست ثبت نشده است." else "فایل ذخیره‌شده: " + referenceFileNames[key],
+                        color = SecondaryText, fontSize = 11.sp
+                    )
+                    OutlinedButton(
+                        onClick = { onImportReference(key) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (referenceFileNames[key].isNullOrBlank()) "بارگذاری فایل این فهرست" else "جایگزینی فایل این فهرست")
+                    }
+                }
+            }
         }
         HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
         Text("مدیریت اطلاعات", color = LightText, fontWeight = FontWeight.SemiBold)
