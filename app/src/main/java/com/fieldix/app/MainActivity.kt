@@ -1008,6 +1008,7 @@ private fun UnifiedPointEntryScreen(
     var moderate by rememberSaveable { mutableStateOf("") }
     var strong by rememberSaveable { mutableStateOf("") }
     var mineral by rememberSaveable { mutableStateOf("") }
+    var indexMine by rememberSaveable { mutableStateOf("") }
 
     var structure by rememberSaveable { mutableStateOf("") }
     var azimuth by rememberSaveable { mutableStateOf("") }
@@ -1038,6 +1039,7 @@ private fun UnifiedPointEntryScreen(
             xUtm = r.xUtm; yUtm = r.yUtm; zUtm = r.zUtm
             lithology = r.lithology; colour = r.colour; colourModifier = r.colourModifier; contact = r.contact
             alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
+            indexMine = r.indexMine
             structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = derivedDipDirection(r.azimuth)
             length = r.length; thickness = r.thickness
             typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
@@ -1085,7 +1087,7 @@ private fun UnifiedPointEntryScreen(
         date = todayJalali()
         xUtm = ""; yUtm = ""; zUtm = ""
         lithology = ""; colour = ""; colourModifier = ""; contact = ""
-        alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""
+        alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""; indexMine = ""
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
@@ -1131,9 +1133,9 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "2. Lithology | سنگ‌شناسی", expanded = expandedSection == 2, onToggle = { expandedSection = if (expandedSection == 2) 0 else 2 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Lithology", lithology, { lithology = it })
-                        InputField("Colour", colour, { colour = it })
-                        InputField("Colour Modifier", colourModifier, { colourModifier = it })
+                        ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
+                        ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
+                        ReferenceDropdown("Colour Modifier", colourModifier, { colourModifier = it }, FieldixReferenceData.get("colorModifier"))
                         InputField("Contact", contact, { contact = it })
                     }
                 }
@@ -1141,17 +1143,21 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Mineralization", mineral, { mineral = it })
-                        InputField("Alt_Weak", weak, { weak = it })
-                        InputField("Alt_Modrate", moderate, { moderate = it })
-                        InputField("Alt_Strong", strong, { strong = it })
+                        ReferenceDropdown("Altration", alteration, { alteration = it }, FieldixReferenceData.get("alteration"))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CheckValue("Weak", weak) { weak = if (it) "1" else "" }
+                            CheckValue("Moderate", moderate) { moderate = if (it) "1" else "" }
+                            CheckValue("Strong", strong) { strong = if (it) "1" else "" }
+                        }
+                        ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
+                        ReferenceDropdown("Index_mine", indexMine, { indexMine = it }, FieldixReferenceData.get("occurrence"))
                     }
                 }
             }
             item {
                 AccordionSection(title = "4. Structural | اطلاعات ساختاری", expanded = expandedSection == 4, onToggle = { expandedSection = if (expandedSection == 4) 0 else 4 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Structur", structure, { structure = it })
+                        ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
                         InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                         InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
                         ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
@@ -1163,7 +1169,7 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "5. Fault | اطلاعات گسل", expanded = expandedSection == 5, onToggle = { expandedSection = if (expandedSection == 5) 0 else 5 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Type_Fault", typeFault, { typeFault = it })
+                        ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("structure").filter { option -> option.name.contains("Fault", ignoreCase = true) })
                         InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
                         InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
                         ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", faultDipDirection)
@@ -1264,6 +1270,7 @@ private fun UnifiedPointEntryScreen(
                             contact = contact.trim(),
                             alteration = alteration.trim(),
                             weak = weak.trim(),
+                            indexMine = indexMine.trim(),
                             moderate = moderate.trim(),
                             strong = strong.trim(),
                             mineral = mineral.trim(),
@@ -1335,6 +1342,48 @@ private fun ReadOnlyInputField(label: String, value: String) {
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReferenceDropdown(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    options: List<ReferenceOption>
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = options.firstOrNull { it.abbreviation.equals(value, true) || it.name.equals(value, true) }
+    val display = selected?.let { "${it.abbreviation} — ${it.name}" } ?: value
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+        OutlinedTextField(
+            value = display,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label, fontSize = 11.sp) },
+            textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).height(50.dp),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen)
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("بدون مقدار") }, onClick = { onValueChange(""); expanded = false })
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text("${option.abbreviation} — ${option.name}", fontSize = 13.sp) },
+                    onClick = { onValueChange(option.abbreviation); expanded = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckValue(label: String, value: String, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = value.isNotBlank(), onCheckedChange = onCheckedChange)
+        Text(label, color = LightText, fontSize = 12.sp)
+    }
+}
+
 private fun InputField(
     label: String, value: String, onValueChange: (String) -> Unit, numeric: Boolean = false
 ) {
