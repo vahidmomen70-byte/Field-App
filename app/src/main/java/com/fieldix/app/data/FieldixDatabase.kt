@@ -164,6 +164,7 @@ data class FieldPointEntity(
     @ColumnInfo(defaultValue = "''") val rake: String = "",
     val anlz: String = "",
     val anlzTyp: String = "",
+    val indexMine: String = "",
     val propBhTr: String = "",
     val picNum: String = "",
     val description: String = ""
@@ -487,6 +488,12 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+private val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE field_points ADD COLUMN indexMine TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Database(
     entities = [
         WaypointEntity::class,
@@ -498,7 +505,7 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
         MigrationStateEntity::class,
         FieldPointEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class FieldixDatabase : RoomDatabase() {
@@ -513,7 +520,7 @@ abstract class FieldixDatabase : RoomDatabase() {
                     context.applicationContext,
                     FieldixDatabase::class.java,
                     "fieldix_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
     }
 }
