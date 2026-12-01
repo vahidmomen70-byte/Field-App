@@ -1523,11 +1523,13 @@ private fun UnifiedPointDetailsScreen(
                 }
             }
             item {
-                DetailSection("3. MIN & ALT", if (listOf(record.alteration, record.weak, record.moderate, record.strong, record.mineral).any { it.isNotBlank() }) 1 else 0) {
-                    DetailLine("Mineralization", record.mineral)
-                    DetailLine("Alt_Weak", record.weak)
-                    DetailLine("Alt_Modrate", record.moderate)
-                    DetailLine("Alt_Strong", record.strong)
+                DetailSection("3. MIN & ALT", if (listOf(record.alteration, record.weak, record.moderate, record.strong, record.mineral, record.indexMine).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Altration", record.alteration)
+                    DetailLine("Weak", if (record.weak.isNotBlank()) "✓" else "")
+                    DetailLine("Moderate", if (record.moderate.isNotBlank()) "✓" else "")
+                    DetailLine("Strong", if (record.strong.isNotBlank()) "✓" else "")
+                    DetailLine("Mineral", record.mineral)
+                    DetailLine("Index_mine", record.indexMine)
                 }
             }
             item {
