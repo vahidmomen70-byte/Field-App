@@ -1422,6 +1422,9 @@ private fun ReferenceDropdown(
     options: List<ReferenceOption>
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var manualEntry by rememberSaveable(label) { mutableStateOf(false) }
+
+    // Two leading spaces switch this field from reference search to unrestricted manual entry.
     val query = value.trim()
     val suggestions = remember(options, query) {
         if (query.isBlank()) options.take(40)
@@ -1435,17 +1438,30 @@ private fun ReferenceDropdown(
     }
 
     ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it }
+        expanded = expanded && !manualEntry,
+        onExpandedChange = { if (!manualEntry) expanded = it }
     ) {
         OutlinedTextField(
             value = value,
-            onValueChange = {
-                onValueChange(it)
-                expanded = true
+            onValueChange = { input ->
+                if (!manualEntry && input.startsWith("  ")) {
+                    manualEntry = true
+                    expanded = false
+                    onValueChange(input.drop(2))
+                } else {
+                    onValueChange(input)
+                    expanded = !manualEntry
+                    if (manualEntry && input.isEmpty()) {
+                        manualEntry = false
+                    }
+                }
             },
             label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            trailingIcon = {
+                if (!manualEntry) {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
+            },
             singleLine = true,
             modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -1454,26 +1470,28 @@ private fun ReferenceDropdown(
                 cursorColor = MineralGreen
             )
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text("بدون مقدار") },
-                onClick = { onValueChange(""); expanded = false }
-            )
-            suggestions.forEach { option ->
+        if (!manualEntry) {
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
                 DropdownMenuItem(
-                    text = { Text("${option.abbreviation} — ${option.name}") },
-                    onClick = { onValueChange(option.abbreviation); expanded = false }
+                    text = { Text("بدون مقدار") },
+                    onClick = { onValueChange(""); expanded = false }
                 )
-            }
-            if (suggestions.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("موردی با این عبارت پیدا نشد") },
-                    onClick = {},
-                    enabled = false
-                )
+                suggestions.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text("${option.abbreviation} — ${option.name}") },
+                        onClick = { onValueChange(option.abbreviation); expanded = false }
+                    )
+                }
+                if (suggestions.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("موردی با این عبارت پیدا نشد") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
             }
         }
     }
