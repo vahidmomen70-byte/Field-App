@@ -1107,7 +1107,7 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO", fontSize = 11.sp) }, textStyle = LocalTextStyle.current.copy(fontSize = 13.sp), modifier = Modifier.fillMaxWidth().height(50.dp))
                         InputField("Date (شمسی)", date, { date = it })
                         InputField("Geologist", geologist, { geologist = it })
                         InputField("Profile_No", profileNo, { profileNo = it })
@@ -1192,9 +1192,10 @@ private fun UnifiedPointEntryScreen(
                                 value = propBhTr,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Prop_BH/TR") },
+                                label = { Text("Prop_BH/TR", fontSize = 11.sp) },
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propertyExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                                modifier = Modifier.menuAnchor().fillMaxWidth().height(50.dp)
                             )
                             ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
                                 listOf("", "BH", "TR").forEach { option ->
@@ -1209,8 +1210,9 @@ private fun UnifiedPointEntryScreen(
                             value = wptNo,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Pic_Num (هماهنگ با WPT_NO)") },
-                            modifier = Modifier.fillMaxWidth()
+                            label = { Text("Pic_Num (هماهنگ با WPT_NO)", fontSize = 11.sp) },
+                            textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+                            modifier = Modifier.fillMaxWidth().height(50.dp)
                         )
                         OutlinedTextField(
                             value = description,
@@ -1325,7 +1327,8 @@ private fun derivedDipDirection(rawAzimuth: String): String {
 private fun ReadOnlyInputField(label: String, value: String) {
     OutlinedTextField(
         value = value, onValueChange = {}, readOnly = true,
-        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).height(50.dp),
+        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen)
     )
@@ -1338,8 +1341,9 @@ private fun InputField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+        label = { Text(label, fontSize = 11.sp) },
+        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).height(50.dp),
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
