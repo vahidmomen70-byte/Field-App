@@ -150,15 +150,10 @@ internal object XlsxReferenceImporter {
         xml(bytes) { parser ->
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == "si") {
                 val text = StringBuilder()
-                var depth = 1
-                while (depth > 0) {
-                    when (parser.next()) {
-                        XmlPullParser.START_TAG -> {
-                            depth++
-                            if (parser.name == "t") text.append(parser.nextText()).also { depth-- }
-                        }
-                        XmlPullParser.END_TAG -> depth--
-                    }
+                while (true) {
+                    val event = parser.next()
+                    if (event == XmlPullParser.END_TAG && parser.name == "si") break
+                    if (event == XmlPullParser.START_TAG && parser.name == "t") text.append(parser.nextText())
                 }
                 values += text.toString()
             }
@@ -181,17 +176,11 @@ internal object XlsxReferenceImporter {
                                 val type = parser.getAttributeValue(null, "t").orEmpty()
                                 val column = columnIndex(cellRef)
                                 var raw = ""
-                                var cellDepth = 1
-                                while (cellDepth > 0) {
-                                    when (parser.next()) {
-                                        XmlPullParser.START_TAG -> {
-                                            if (parser.name == "c") cellDepth++
-                                            if (parser.name == "v" || parser.name == "t") {
-                                                raw += parser.nextText()
-                                                cellDepth--
-                                            }
-                                        }
-                                        XmlPullParser.END_TAG -> cellDepth--
+                                while (true) {
+                                    val cellEvent = parser.next()
+                                    if (cellEvent == XmlPullParser.END_TAG && parser.name == "c") break
+                                    if (cellEvent == XmlPullParser.START_TAG && (parser.name == "v" || parser.name == "t")) {
+                                        raw += parser.nextText()
                                     }
                                 }
                                 val value = if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
@@ -216,8 +205,13 @@ internal object XlsxReferenceImporter {
     }
 
     private fun normalizeTarget(target: String): String {
+        val base = when {
+            target.startsWith("/") -> target.trimStart('/')
+            target.startsWith("xl/") -> target
+            else -> "xl/" + target
+        }
         val parts = mutableListOf<String>()
-        ("xl/" + target).replace('\\', '/').split('/').forEach { part ->
+        base.replace('\\', '/').split('/').forEach { part ->
             when (part) {
                 "", "." -> Unit
                 ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.lastIndex)
