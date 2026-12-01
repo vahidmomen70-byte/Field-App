@@ -1188,7 +1188,14 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            value = wptNo,
+                            onValueChange = { input -> wptNo = input.filter(Char::isDigit).take(3) },
+                            readOnly = isEditing || points.isNotEmpty(),
+                            label = { Text("WPT_NO") },
+                            supportingText = { if (!isEditing && points.isEmpty()) Text("شماره اولین نقطه را دستی وارد کنید؛ شماره نقاط بعدی خودکار ادامه می‌یابد.") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         InputField("Date (شمسی)", date, { date = it })
                         InputField("Geologist", geologist, { geologist = it })
                         InputField("Profile_No", profileNo, { profileNo = it })
@@ -1311,6 +1318,11 @@ private fun UnifiedPointEntryScreen(
         }
         Button(
             onClick = {
+                val normalizedWptNo = wptNo.trim().toIntOrNull()
+                    ?.takeIf { it in 1..999 }
+                    ?.toString()?.padStart(3, '0')
+                val duplicateWptNo = normalizedWptNo != null &&
+                    points.any { it.number == normalizedWptNo && it.number != initialRecord?.wptNo }
                 val az = normalizeAngle(azimuth, 0, 360, 3)
                 val dp = normalizeAngle(dip, 0, 90, 2)
                 val dd = normalizeAngle(dipDirection, 0, 360, 3)
@@ -1322,6 +1334,10 @@ private fun UnifiedPointEntryScreen(
                 val thickOk = thickness.isBlank() || thickness.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
 
                 when {
+                    normalizedWptNo == null ->
+                        message = "WPT_NO باید عددی بین 001 تا 999 باشد."
+                    duplicateWptNo ->
+                        message = "این شماره WPT_NO قبلاً ثبت شده است."
                     az == null || dp == null || dd == null || faz == null || fdp == null || fdd == null ->
                         message = "زاویه‌ها خارج از محدوده مجاز هستند."
                     rake.isNotBlank() && rk == null ->
@@ -1330,7 +1346,7 @@ private fun UnifiedPointEntryScreen(
                         message = "Length و Thickness باید عدد غیرمنفی باشند."
                     else -> {
                         val record = FieldPointEntity(
-                            wptNo = wptNo,
+                            wptNo = normalizedWptNo,
                             date = date.trim(),
                             geologist = geologist.trim(),
                             profileNo = profileNo.trim(),
@@ -1376,9 +1392,16 @@ private fun UnifiedPointEntryScreen(
                                 } else {
                                     prefs.edit().putString("work_date", date.trim())
                                         .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
-                                        .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1).apply()
-                                    message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
-                                    resetForNextPoint()
+                                         .putInt("next_wpt", (normalizedWptNo.toIntOrNull() ?: 0) + 1).apply()
+                                    message = "نقطه $normalizedWptNo با تمام اطلاعات در یک ردیف ذخیره شد."
+                                    wptNo = ((normalizedWptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
+                                    date = todayJalali()
+                                    xUtm = ""; yUtm = ""; zUtm = ""
+                                    lithology = ""; colour = ""; colourModifier = ""; contact = ""
+                                    alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""; indexMine = ""
+                                    structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
+                                    typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
+                                    anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
                                 }
                             } catch (error: Exception) {
                                 message = "ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
