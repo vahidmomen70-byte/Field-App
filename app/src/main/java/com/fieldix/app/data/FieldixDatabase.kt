@@ -196,6 +196,37 @@ interface FieldixDao {
     @Query("DELETE FROM field_points WHERE wptNo = :number")
     suspend fun deleteFieldPoint(number: String)
 
+    @Query("DELETE FROM field_points")
+    suspend fun deleteAllFieldPoints()
+
+    @Query("DELETE FROM waypoints")
+    suspend fun deleteAllWaypoints()
+
+    @Query("DELETE FROM lithology_records")
+    suspend fun deleteAllLithology()
+
+    @Query("DELETE FROM min_alt_records")
+    suspend fun deleteAllMinAlt()
+
+    @Query("DELETE FROM structural_records")
+    suspend fun deleteAllStructural()
+
+    @Query("DELETE FROM fault_records")
+    suspend fun deleteAllFaults()
+
+    @Query("DELETE FROM sample_desc_records")
+    suspend fun deleteAllSampleDesc()
+
+    @Transaction
+    suspend fun clearAllFieldData() {
+        deleteAllFieldPoints()
+        deleteAllLithology()
+        deleteAllMinAlt()
+        deleteAllStructural()
+        deleteAllFaults()
+        deleteAllSampleDesc()
+        deleteAllWaypoints()
+    }
 
     @Update
     suspend fun updateWaypoint(point: WaypointEntity)
