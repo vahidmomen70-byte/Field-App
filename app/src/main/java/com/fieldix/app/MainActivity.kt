@@ -1109,7 +1109,7 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO", fontSize = 11.sp) }, textStyle = LocalTextStyle.current.copy(fontSize = 13.sp), modifier = Modifier.fillMaxWidth().height(50.dp))
+                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
                         InputField("Date (شمسی)", date, { date = it })
                         InputField("Geologist", geologist, { geologist = it })
                         InputField("Profile_No", profileNo, { profileNo = it })
@@ -1198,10 +1198,9 @@ private fun UnifiedPointEntryScreen(
                                 value = propBhTr,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Prop_BH/TR", fontSize = 11.sp) },
-                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+                                label = { Text("Prop_BH/TR") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propertyExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth().height(50.dp)
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
                             )
                             ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
                                 listOf("", "BH", "TR").forEach { option ->
@@ -1216,9 +1215,8 @@ private fun UnifiedPointEntryScreen(
                             value = wptNo,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Pic_Num (هماهنگ با WPT_NO)", fontSize = 11.sp) },
-                            textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                            label = { Text("Pic_Num (هماهنگ با WPT_NO)") },
+                            modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = description,
@@ -1334,8 +1332,7 @@ private fun derivedDipDirection(rawAzimuth: String): String {
 private fun ReadOnlyInputField(label: String, value: String) {
     OutlinedTextField(
         value = value, onValueChange = {}, readOnly = true,
-        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).height(50.dp),
-        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen)
     )
@@ -1350,25 +1347,61 @@ private fun ReferenceDropdown(
     options: List<ReferenceOption>
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val selected = options.firstOrNull { it.abbreviation.equals(value, true) || it.name.equals(value, true) }
+    val selected = options.firstOrNull {
+        it.abbreviation.equals(value, true) || it.name.equals(value, true)
+    }
     val display = selected?.let { "${it.abbreviation} — ${it.name}" } ?: value
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+    val query = value.trim()
+    val suggestions = remember(options, query) {
+        if (query.isBlank()) options.take(40)
+        else options.filter {
+            it.name.contains(query, ignoreCase = true) ||
+                it.abbreviation.contains(query, ignoreCase = true)
+        }.sortedBy {
+            if (it.name.startsWith(query, ignoreCase = true) ||
+                it.abbreviation.startsWith(query, ignoreCase = true)) 0 else 1
+        }.take(60)
+    }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it }
+    ) {
         OutlinedTextField(
             value = display,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label, fontSize = 11.sp) },
-            textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+            onValueChange = {
+                onValueChange(it)
+                expanded = true
+            },
+            label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).height(50.dp),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen)
+            singleLine = true,
+            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MineralGreen,
+                focusedLabelColor = MineralGreen,
+                cursorColor = MineralGreen
+            )
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("بدون مقدار") }, onClick = { onValueChange(""); expanded = false })
-            options.forEach { option ->
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text("بدون مقدار") },
+                onClick = { onValueChange(""); expanded = false }
+            )
+            suggestions.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text("${option.abbreviation} — ${option.name}", fontSize = 13.sp) },
+                    text = { Text("${option.abbreviation} — ${option.name}") },
                     onClick = { onValueChange(option.abbreviation); expanded = false }
+                )
+            }
+            if (suggestions.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("موردی با این عبارت پیدا نشد") },
+                    onClick = {},
+                    enabled = false
                 )
             }
         }
@@ -1390,9 +1423,8 @@ private fun InputField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, fontSize = 11.sp) },
-        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).height(50.dp),
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
