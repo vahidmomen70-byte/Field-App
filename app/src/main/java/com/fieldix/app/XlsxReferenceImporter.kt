@@ -11,30 +11,56 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 
 internal object XlsxReferenceImporter {
-    private const val FILE_NAME = "fieldix_reference.xlsx"
+    private const val LEGACY_FILE_NAME = "fieldix_reference.xlsx"
+    private val listKeys = listOf("rock", "color", "colorModifier", "mineral", "alterationWeak", "alterationModerate", "alterationStrong", "structure", "typeFault")
     private const val REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
     data class Result(val fileName: String, val values: Map<String, List<ReferenceOption>>)
 
-    fun importWorkbook(context: Context, uri: Uri): Result {
-        val target = File(context.filesDir, FILE_NAME)
+    fun importList(context: Context, uri: Uri, listKey: String): Result {
+        require(listKey in listKeys) { "نوع فهرست انتخاب‌شده معتبر نیست." }
+        val temp = File(context.cacheDir, "reference_import_" + listKey + ".xlsx")
         context.contentResolver.openInputStream(uri).use { input ->
             requireNotNull(input) { "امکان خواندن فایل انتخاب‌شده وجود ندارد." }
-            FileOutputStream(target).use { output -> input.copyTo(output) }
+            FileOutputStream(temp).use { output -> input.copyTo(output) }
         }
-        val values = parse(target)
-        require(values.values.any { it.isNotEmpty() }) {
-            "هیچ فهرست قابل استفاده‌ای از فایل Excel خوانده نشد."
-        }
-        return Result(target.name, values)
+        try {
+            val parsed = parse(temp)
+            val sourceKey = when (listKey) {
+                "alterationWeak", "alterationModerate", "alterationStrong" -> "alteration"
+                "typeFault" -> "structure"
+                else -> listKey
+            }
+            var options = parsed[sourceKey].orEmpty()
+            if (listKey == "typeFault") options = options.filter { it.name.contains("fault", true) }
+            require(options.isNotEmpty()) { "فهرست مربوط به این بخش در فایل پیدا نشد. نام شیت و ستون‌های فایل را بررسی کن." }
+            val target = File(context.filesDir, "fieldix_reference_" + listKey + ".xlsx")
+            temp.copyTo(target, overwrite = true)
+            return Result(target.name, mapOf(listKey to options))
+        } finally { temp.delete() }
     }
 
     fun loadSaved(context: Context): Map<String, List<ReferenceOption>>? {
-        val file = File(context.filesDir, FILE_NAME)
-        if (!file.exists() || file.length() == 0L) return null
-        return runCatching { parse(file) }.getOrNull()
+        val result = linkedMapOf<String, List<ReferenceOption>>()
+        val legacy = File(context.filesDir, LEGACY_FILE_NAME)
+        if (legacy.exists() && legacy.length() > 0L) runCatching { result.putAll(parse(legacy)) }
+        listKeys.forEach { key ->
+            val file = File(context.filesDir, "fieldix_reference_" + key + ".xlsx")
+            if (file.exists() && file.length() > 0L) {
+                val sourceKey = when (key) {
+                    "alterationWeak", "alterationModerate", "alterationStrong" -> "alteration"
+                    "typeFault" -> "structure"
+                    else -> key
+                }
+                runCatching {
+                    var options = parse(file)[sourceKey].orEmpty()
+                    if (key == "typeFault") options = options.filter { it.name.contains("fault", true) }
+                    if (options.isNotEmpty()) result[key] = options
+                }
+            }
+        }
+        return result.takeIf { it.isNotEmpty() }
     }
-
     private fun parse(file: File): Map<String, List<ReferenceOption>> {
         val entries = linkedMapOf<String, ByteArray>()
         ZipInputStream(FileInputStream(file)).use { zip ->
