@@ -15,7 +15,14 @@ internal object FieldixReferenceData {
         JSONObject(json)
     }
 
+    @Volatile private var imported: Map<String, List<ReferenceOption>>? = null
+
+    fun setImported(values: Map<String, List<ReferenceOption>>?) {
+        imported = values
+    }
+
     fun get(key: String): List<ReferenceOption> {
+        imported?.get(key)?.takeIf { it.isNotEmpty() }?.let { return it }
         val array = data.optJSONArray(key) ?: return emptyList()
         return buildList {
             for (i in 0 until array.length()) {
