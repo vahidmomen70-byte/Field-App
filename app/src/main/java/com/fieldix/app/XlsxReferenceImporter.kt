@@ -25,12 +25,8 @@ internal object XlsxReferenceImporter {
             FileOutputStream(temp).use { output -> input.copyTo(output) }
         }
         try {
-            val parsed = parse(temp)
-            val sourceKey = when (listKey) {
-                "alterationWeak", "alterationModerate", "alterationStrong" -> "alteration"
-                "typeFault" -> "structure"
-                else -> listKey
-            }
+            val sourceKey = sourceKeyFor(listKey)
+            val parsed = parse(temp, sourceKey)
             var options = parsed[sourceKey].orEmpty()
             if (listKey == "typeFault") options = options.filter { it.name.contains("fault", true) }
             require(options.isNotEmpty()) { "فهرست مربوط به این بخش در فایل پیدا نشد. نام شیت و ستون‌های فایل را بررسی کن." }
@@ -47,13 +43,9 @@ internal object XlsxReferenceImporter {
         listKeys.forEach { key ->
             val file = File(context.filesDir, "fieldix_reference_" + key + ".xlsx")
             if (file.exists() && file.length() > 0L) {
-                val sourceKey = when (key) {
-                    "alterationWeak", "alterationModerate", "alterationStrong" -> "alteration"
-                    "typeFault" -> "structure"
-                    else -> key
-                }
+                val sourceKey = sourceKeyFor(key)
                 runCatching {
-                    var options = parse(file)[sourceKey].orEmpty()
+                    var options = parse(file, sourceKey)[sourceKey].orEmpty()
                     if (key == "typeFault") options = options.filter { it.name.contains("fault", true) }
                     if (options.isNotEmpty()) result[key] = options
                 }
@@ -61,7 +53,13 @@ internal object XlsxReferenceImporter {
         }
         return result.takeIf { it.isNotEmpty() }
     }
-    private fun parse(file: File): Map<String, List<ReferenceOption>> {
+    private fun sourceKeyFor(listKey: String): String = when (listKey) {
+        "alterationWeak", "alterationModerate", "alterationStrong" -> "alteration"
+        "typeFault" -> "structure"
+        else -> listKey
+    }
+
+    private fun parse(file: File, fallbackKey: String? = null): Map<String, List<ReferenceOption>> {
         val entries = linkedMapOf<String, ByteArray>()
         ZipInputStream(FileInputStream(file)).use { zip ->
             while (true) {
@@ -93,7 +91,8 @@ internal object XlsxReferenceImporter {
         val shared = entries["xl/sharedStrings.xml"]?.let(::readSharedStrings).orEmpty()
         val result = linkedMapOf<String, List<ReferenceOption>>()
         for ((sheetName, path) in sheets) {
-            val key = keyForSheet(sheetName) ?: continue
+            val key = keyForSheet(sheetName) ?: if (sheets.size == 1) fallbackKey else null
+            if (key == null) continue
             val bytes = entries[path] ?: continue
             val rows = readRows(bytes, shared)
             val options = if (key == "alteration") {
