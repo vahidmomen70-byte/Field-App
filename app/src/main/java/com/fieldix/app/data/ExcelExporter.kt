@@ -24,10 +24,10 @@ suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri
         writeRow(sheet, 0, listOf(
             "index", "FID", "Id", "WPT_NO", "Date", "Geologist", "Profile_No",
             "X_UTM", "Y_UTM", "Z_UTM", "Lithology", "colour", "colour Modifier",
-            "Contact", "Altration", "Weak", "Moderate", "Strong", "Mineral",
+            "Contact", "Mineral", "Alt_Weak", "Alt_Modrate", "Alt_Strong",
             "Structur", "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
             "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault",
-            "Anlz", "Anlz_Typ", "Index_mine", "Pic_Num", "Describe",
+            "Anlz", "Anlz_Typ", "Pic_Num", "Describe",
             "Prop_BH/TR", "Rake"
         ))
         records.forEachIndexed { index, row ->
@@ -35,10 +35,10 @@ suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri
                 (index + 1).toString(), row.fid, row.id.toString(), row.wptNo,
                 row.date, row.geologist, row.profileNo, row.xUtm, row.yUtm, row.zUtm,
                 row.lithology, row.colour, row.colourModifier, row.contact,
-                row.alteration, row.weak, row.moderate, row.strong, row.mineral,
+                row.mineral, row.weak, row.moderate, row.strong,
                 row.structure, row.azimuth, row.dip, row.dipDirection, row.length,
                 row.thickness, row.typeFault, row.faultAzimuth, row.faultDip,
-                row.faultDipDirection, row.anlz, row.anlzTyp, row.indexMine,
+                row.faultDipDirection, row.anlz, row.anlzTyp,
                 row.picNum, row.description, row.propBhTr, row.rake
             ))
         }
