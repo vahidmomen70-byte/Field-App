@@ -15,24 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.core.view.WindowCompat
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -52,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,20 +60,15 @@ import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
 
 private var activeThemeKey by mutableStateOf("ocean")
-internal val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFF102A43) }
-internal val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); else -> Color.White }
-internal val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); else -> Color(0xFF1D4966) }
-internal val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); else -> Color(0xFF36A6A6) }
-internal val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFFF0F6F7) }
-internal val LightText: Color get() = if (activeThemeKey == "dark") Color(0xFFF2F5F7) else Color(0xFF102A43)
-internal val MenuText: Color get() = if (activeThemeKey == "light") Color(0xFF102A43) else Color(0xFFF0F6F7)
-internal val SecondaryText: Color get() = if (activeThemeKey == "dark") Color(0xFFB0BEC5) else Color(0xFF5C7180)
-/** Muted text drawn directly on the screen background (not inside a card). */
-internal val SubtleText: Color get() = MenuText.copy(alpha = 0.72f)
+private val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFF102A43) }
+private val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); else -> Color.White }
+private val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); else -> Color(0xFF1D4966) }
+private val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); else -> Color(0xFF36A6A6) }
+private val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFFF0F6F7) }
+private val LightText: Color get() = if (activeThemeKey == "dark") Color(0xFFF2F5F7) else Color(0xFF102A43)
+private val MenuText: Color get() = if (activeThemeKey == "light") Color(0xFF102A43) else Color(0xFFF0F6F7)
+private val SecondaryText: Color get() = if (activeThemeKey == "dark") Color(0xFFB0BEC5) else Color(0xFF5C7180)
 private const val PREFS = "fieldix_local_data"
-private const val PREF_DEFAULT_GEOLOGIST = "default_geologist"
-private const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
-private const val PREF_AUTO_GPS = "auto_gps"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
 private const val MIN_ALT_KEY = "min_alt_records"
@@ -101,14 +78,7 @@ private const val FAULT_KEY = "fault_records"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContent {
-            SideEffect {
-                // Keep status/navigation bar icons readable on both light and dark themes.
-                val controller = WindowCompat.getInsetsController(window, window.decorView)
-                controller.isAppearanceLightStatusBars = activeThemeKey == "light"
-                controller.isAppearanceLightNavigationBars = activeThemeKey == "light"
-            }
             val scheme = if (activeThemeKey == "dark") darkColorScheme(
                 primary = MineralGreen, onPrimary = Color(0xFF102A43),
                 secondary = Color(0xFF4D7188), onSecondary = Color.White,
@@ -122,14 +92,7 @@ class MainActivity : ComponentActivity() {
                 surface = CardSurface, onSurface = LightText,
                 surfaceVariant = Color(0xFFDCE7EC), onSurfaceVariant = SecondaryText
             )
-            MaterialTheme(
-                colorScheme = scheme,
-                shapes = Shapes(
-                    small = RoundedCornerShape(10.dp),
-                    medium = RoundedCornerShape(14.dp),
-                    large = RoundedCornerShape(20.dp)
-                )
-            ) { FieldixApp() }
+            MaterialTheme(colorScheme = scheme) { FieldixApp() }
         }
     }
 }
@@ -342,7 +305,6 @@ private fun FieldixApp() {
 
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
-        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         when (page) {
             "about" -> AboutScreen { page = "home" }
             "settings" -> SettingsScreen(
@@ -521,7 +483,6 @@ private fun FieldixApp() {
                 }
             )
         }
-        }
     }
     }
 }
@@ -540,49 +501,6 @@ private fun savePoints(context: Context, points: List<Waypoint>) {
         .apply()
 }
 
-/** Shared screen header: back arrow, title and optional subtitle. */
-@Composable
-internal fun ScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت", tint = MineralGreen)
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, color = MineralGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (subtitle != null) Text(subtitle, color = SubtleText, fontSize = 12.sp)
-        }
-    }
-}
-
-/** Small heading used to group related content on a screen. */
-@Composable
-internal fun SectionTitle(text: String) {
-    Text(text, color = MenuText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-}
-
-@Composable
-private fun HomeTile(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier.clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
-        shape = RoundedCornerShape(18.dp)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                Modifier.size(46.dp).clip(CircleShape).background(MineralGreen.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
-            ) { Icon(icon, contentDescription = null, tint = MineralGreen) }
-            Text(title, color = MenuText, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-        }
-    }
-}
-
 @Composable
 private fun HomeScreen(
     onSettings: () -> Unit,
@@ -590,83 +508,55 @@ private fun HomeScreen(
     onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String,
     draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(R.drawable.fieldix_icon),
-                contentDescription = "FIELDIX",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("FIELDIX", color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = SubtleText, fontSize = 12.sp)
-            }
-            IconButton(onClick = onSettings) {
-                Icon(Icons.Filled.Settings, contentDescription = "تنظیمات", tint = MineralGreen)
-            }
-        }
-
+    Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
+        Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = MenuText, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
         if (draftWaypoint != null) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MenuCardSurface)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("پیش‌نویس نقطه ${draftWaypoint.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
                     Text("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", color = MenuText, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
                     Button(onClick = onFinalizePoint, modifier = Modifier.fillMaxWidth()) {
                         Text("ذخیره نهایی تمام اطلاعات نقطه")
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
-
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
-            shape = RoundedCornerShape(22.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("چرخه ثبت نقطه", color = MineralGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("چرخه ثبت نقطه", color = MineralGreen, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "اطلاعات هر شش بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود.",
-                    color = MenuText, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
+                    color = MenuText, fontSize = 14.sp
                 )
-                Spacer(Modifier.height(4.dp))
-                Button(
-                    onClick = { onSection("WP & CS") },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("شروع برداشت نقطه جدید", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = { onSection("WP & CS") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("شروع برداشت نقطه جدید")
                 }
             }
         }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile("نقاط ثبت‌شده", Icons.Filled.LocationOn, Modifier.weight(1f), onRecorded)
-            HomeTile("خروجی Excel", Icons.Filled.Download, Modifier.weight(1f), onExport)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile(licenseLabel, Icons.Filled.VerifiedUser, Modifier.weight(1f), onLicense)
-            HomeTile("تنظیمات", Icons.Filled.Settings, Modifier.weight(1f), onSettings)
-        }
-
-        TextButton(onClick = onAbout, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Icon(Icons.Filled.Info, contentDescription = null, tint = SubtleText, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("درباره نرم‌افزار و سازنده", color = SubtleText, fontSize = 13.sp)
+        Button(onClick = onRecorded, modifier = Modifier.fillMaxWidth()) { Text("نقاط ثبت‌شده") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("خروجی Excel (.xls)") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onLicense, modifier = Modifier.fillMaxWidth()) { Text(licenseLabel) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("تنظیمات") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onAbout, modifier = Modifier.fillMaxWidth()) {
+            Text("درباره نرم‌افزار و سازنده")
         }
     }
 }
@@ -700,7 +590,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Text("ثبت نقطه برداشت", color = SubtleText, fontSize = 13.sp)
+        Text("ثبت نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -817,7 +707,7 @@ private fun LithologyScreen(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Text("ثبت سنگ‌شناسی و نوع تماس برای نقطه برداشت", color = SubtleText, fontSize = 13.sp)
+        Text("ثبت سنگ‌شناسی و نوع تماس برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         if (points.isEmpty()) {
             Text("برای اتصال اطلاعات سنگ‌شناسی، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
@@ -833,7 +723,7 @@ private fun LithologyScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "ورود دستی فعال است. فهرست‌های مرجع USGS پس از بارگذاری مجدد فایل USGS.xlsx به پیشنهادهای انتخابی متصل می‌شوند.",
-                    color = SubtleText, fontSize = 11.sp
+                    color = Color.LightGray, fontSize = 11.sp
                 )
                 Button(
                     onClick = {
@@ -899,7 +789,7 @@ private fun FaultScreen(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Text("ثبت مشخصات گسل برای نقطه برداشت", color = SubtleText, fontSize = 13.sp)
+        Text("ثبت مشخصات گسل برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         if (points.isEmpty()) Text("برای ثبت اطلاعات گسل، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -913,7 +803,7 @@ private fun FaultScreen(
                 InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                 Text(
                     "Type_Fault در نسخه نهایی فقط از انواع گسل موجود در Structure-Type پیشنهاد می‌شود؛ ورود دستی فعلاً فعال است.",
-                    color = SubtleText, fontSize = 11.sp
+                    color = Color.LightGray, fontSize = 11.sp
                 )
                 Button(
                     onClick = {
@@ -987,7 +877,7 @@ private fun StructuralScreen(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Text("ثبت ساختارهای زمین‌شناسی برای نقطه برداشت", color = SubtleText, fontSize = 13.sp)
+        Text("ثبت ساختارهای زمین‌شناسی برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         if (points.isEmpty()) Text("برای ثبت ساختار، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1003,7 +893,7 @@ private fun StructuralScreen(
                 InputField("Thickness", thickness, { thickness = it }, numeric = true)
                 Text(
                     "Structure از فهرست ترکیبی Structure-Type و Min Occurrence تکمیل خواهد شد؛ ورود دستی فعلاً فعال است.",
-                    color = SubtleText, fontSize = 11.sp
+                    color = Color.LightGray, fontSize = 11.sp
                 )
                 Button(
                     onClick = {
@@ -1070,7 +960,7 @@ private fun MinAltScreen(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Text("ثبت کانی‌سازی و دگرسانی برای نقطه برداشت", color = SubtleText, fontSize = 13.sp)
+        Text("ثبت کانی‌سازی و دگرسانی برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         if (points.isEmpty()) {
             Text("برای اتصال اطلاعات، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
@@ -1087,7 +977,7 @@ private fun MinAltScreen(
                 InputField("Alt_Strong", altStrong, { altStrong = it })
                 Text(
                     "ورود دستی فعال است؛ پیشنهادهای خودکار نام کامل و مخفف پس از اتصال فایل مرجع USGS.xlsx فعال می‌شوند.",
-                    color = SubtleText, fontSize = 11.sp
+                    color = Color.LightGray, fontSize = 11.sp
                 )
                 Button(
                     onClick = {
@@ -1181,13 +1071,7 @@ private fun UnifiedPointEntryScreen(
 
     var wptNo by rememberSaveable { mutableStateOf(suggestedNo) }
     var date by rememberSaveable { mutableStateOf(today) }
-    // The default geologist from Settings wins; otherwise reuse the last name that was entered.
-    var geologist by rememberSaveable {
-        mutableStateOf(
-            prefs.getString(PREF_DEFAULT_GEOLOGIST, "").orEmpty()
-                .ifBlank { prefs.getString("geologist", "").orEmpty() }
-        )
-    }
+    var geologist by rememberSaveable { mutableStateOf(prefs.getString("geologist", "") ?: "") }
     var profileNo by rememberSaveable { mutableStateOf(prefs.getString("profile_no", "") ?: "") }
     var xUtm by rememberSaveable { mutableStateOf("") }
     var yUtm by rememberSaveable { mutableStateOf("") }
@@ -1276,23 +1160,6 @@ private fun UnifiedPointEntryScreen(
         else message = "مجوز موقعیت مکانی صادر نشد."
     }
 
-    // Optional setting: fetch GPS automatically, but only when the permission is already granted.
-    fun autoGpsIfEnabled() {
-        val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!isEditing && granted && prefs.getBoolean(PREF_AUTO_GPS, false)) fillGps()
-    }
-
-    // Optional setting: keep the screen awake while a point is being recorded in the field.
-    val hostView = LocalView.current
-    val keepScreenOn = remember { prefs.getBoolean(PREF_KEEP_SCREEN_ON, false) }
-    DisposableEffect(keepScreenOn) {
-        hostView.keepScreenOn = keepScreenOn
-        onDispose { hostView.keepScreenOn = false }
-    }
-    LaunchedEffect(Unit) {
-        if (xUtm.isBlank() && yUtm.isBlank()) autoGpsIfEnabled()
-    }
-
     fun resetForNextPoint() {
         val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
         wptNo = next
@@ -1303,11 +1170,16 @@ private fun UnifiedPointEntryScreen(
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
-        autoGpsIfEnabled()
     }
 
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        ScreenHeader("ثبت اطلاعات نقطه", "WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ثبت اطلاعات نقطه", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
 
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -1316,14 +1188,7 @@ private fun UnifiedPointEntryScreen(
             item {
                 AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        OutlinedTextField(
-                            value = wptNo,
-                            onValueChange = { input -> wptNo = input.filter(Char::isDigit).take(3) },
-                            readOnly = isEditing || points.isNotEmpty(),
-                            label = { Text("WPT_NO") },
-                            supportingText = { if (!isEditing && points.isEmpty()) Text("شماره اولین نقطه را دستی وارد کنید؛ شماره نقاط بعدی خودکار ادامه می‌یابد.") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
                         InputField("Date (شمسی)", date, { date = it })
                         InputField("Geologist", geologist, { geologist = it })
                         InputField("Profile_No", profileNo, { profileNo = it })
@@ -1446,11 +1311,6 @@ private fun UnifiedPointEntryScreen(
         }
         Button(
             onClick = {
-                val normalizedWptNo = wptNo.trim().toIntOrNull()
-                    ?.takeIf { it in 1..999 }
-                    ?.toString()?.padStart(3, '0')
-                val duplicateWptNo = normalizedWptNo != null &&
-                    points.any { it.number == normalizedWptNo && it.number != initialRecord?.wptNo }
                 val az = normalizeAngle(azimuth, 0, 360, 3)
                 val dp = normalizeAngle(dip, 0, 90, 2)
                 val dd = normalizeAngle(dipDirection, 0, 360, 3)
@@ -1462,10 +1322,6 @@ private fun UnifiedPointEntryScreen(
                 val thickOk = thickness.isBlank() || thickness.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
 
                 when {
-                    normalizedWptNo == null ->
-                        message = "WPT_NO باید عددی بین 001 تا 999 باشد."
-                    duplicateWptNo ->
-                        message = "این شماره WPT_NO قبلاً ثبت شده است."
                     az == null || dp == null || dd == null || faz == null || fdp == null || fdd == null ->
                         message = "زاویه‌ها خارج از محدوده مجاز هستند."
                     rake.isNotBlank() && rk == null ->
@@ -1474,7 +1330,7 @@ private fun UnifiedPointEntryScreen(
                         message = "Length و Thickness باید عدد غیرمنفی باشند."
                     else -> {
                         val record = FieldPointEntity(
-                            wptNo = normalizedWptNo,
+                            wptNo = wptNo,
                             date = date.trim(),
                             geologist = geologist.trim(),
                             profileNo = profileNo.trim(),
@@ -1520,16 +1376,9 @@ private fun UnifiedPointEntryScreen(
                                 } else {
                                     prefs.edit().putString("work_date", date.trim())
                                         .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
-                                         .putInt("next_wpt", (normalizedWptNo.toIntOrNull() ?: 0) + 1).apply()
-                                    message = "نقطه $normalizedWptNo با تمام اطلاعات در یک ردیف ذخیره شد."
-                                    wptNo = ((normalizedWptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
-                                    date = todayJalali()
-                                    xUtm = ""; yUtm = ""; zUtm = ""
-                                    lithology = ""; colour = ""; colourModifier = ""; contact = ""
-                                    alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""; indexMine = ""
-                                    structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
-                                    typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
-                                    anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
+                                        .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1).apply()
+                                    message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
+                                    resetForNextPoint()
                                 }
                             } catch (error: Exception) {
                                 message = "ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
@@ -1695,7 +1544,12 @@ private fun RecordedPointsScreen(
     }
 
     Column(Modifier.fillMaxSize().background(Navy).padding(18.dp)) {
-        ScreenHeader("نقاط ثبت‌شده", "مرور، جست‌وجو و ویرایش نقاط برداشت", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("نقاط ثبت‌شده", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
@@ -1708,17 +1562,14 @@ private fun RecordedPointsScreen(
                     TextButton(onClick = { searchQuery = "" }) { Text("پاک‌کردن") }
                 }
             },
-            shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = MenuText, unfocusedTextColor = MenuText,
-                focusedBorderColor = MineralGreen, unfocusedBorderColor = SubtleText,
-                focusedLabelColor = MineralGreen, unfocusedLabelColor = SubtleText,
-                focusedPlaceholderColor = SubtleText, unfocusedPlaceholderColor = SubtleText,
+                focusedBorderColor = MineralGreen,
+                focusedLabelColor = MineralGreen,
                 cursorColor = MineralGreen
             )
         )
         Spacer(Modifier.height(8.dp))
-        Text("نمایش ${filteredPoints.size} از ${points.size} نقطه", color = SubtleText, fontSize = 12.sp)
+        Text("نمایش ${filteredPoints.size} از ${points.size} نقطه", color = Color.LightGray, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
 
         when {
@@ -1740,8 +1591,8 @@ private fun RecordedPointsScreen(
                                     Text("مشاهده جزئیات  ›", color = MineralGreen, fontSize = 12.sp)
                                 }
                                 Text("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", color = LightText)
-                                Text("زمین‌شناس: ${point.geologist}", color = SecondaryText)
-                                Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = SecondaryText)
+                                Text("زمین‌شناس: ${point.geologist}", color = Color.LightGray)
+                                Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = Color.LightGray)
                             }
                         }
                     }
@@ -1759,7 +1610,13 @@ private fun UnifiedPointDetailsScreen(
     onDeletePoint: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
-        ScreenHeader("جزئیات نقطه ${record.wptNo}", "پروفیل ${record.profileNo}", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("جزئیات نقطه ${record.wptNo}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("پروفیل ${record.profileNo}", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
         OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("ویرایش اطلاعات نقطه") }
         ConfirmDeleteButton(
             text = "حذف کامل نقطه",
@@ -1847,7 +1704,7 @@ private fun PointDetailsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("جزئیات نقطه ${point.number}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("پروفیل ${point.profile}", color = SubtleText, fontSize = 12.sp)
+                Text("پروفیل ${point.profile}", color = Color.LightGray, fontSize = 12.sp)
             }
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
@@ -1981,10 +1838,10 @@ private fun DetailSection(title: String, count: Int, content: @Composable Column
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = MineralGreen, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("$count رکورد", color = SecondaryText, fontSize = 11.sp)
+                Text("$count رکورد", color = Color.LightGray, fontSize = 11.sp)
             }
             if (count == 0) {
-                Text("برای این نقطه اطلاعاتی ثبت نشده است.", color = SecondaryText, fontSize = 12.sp)
+                Text("برای این نقطه اطلاعاتی ثبت نشده است.", color = Color.Gray, fontSize = 12.sp)
             } else {
                 content()
             }
@@ -1996,7 +1853,7 @@ private fun DetailSection(title: String, count: Int, content: @Composable Column
 private fun DetailLine(label: String, value: String) {
     if (value.isNotBlank()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-            Text(label, color = SecondaryText, fontSize = 10.sp)
+            Text(label, color = Color.LightGray, fontSize = 10.sp)
             Text(value, color = LightText, fontSize = 13.sp)
         }
     }
@@ -2144,164 +2001,77 @@ private fun isLeap(year: Int): Boolean =
     year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
 
 @Composable
-internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = CardSurface),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun SettingSwitchRow(title: String, detail: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = LightText, fontWeight = FontWeight.Medium)
-            Text(detail, color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-private fun appVersionName(context: Context): String =
-    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-        .getOrNull().orEmpty()
-
-@Composable
 private fun SettingsScreen(
     selectedTheme: String, fontScale: Float,
     referenceFileNames: Map<String, String>, onImportReference: (String) -> Unit,
     onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit,
     onResetData: () -> Unit, onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    var defaultGeologist by remember { mutableStateOf(prefs.getString(PREF_DEFAULT_GEOLOGIST, "").orEmpty()) }
-    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean(PREF_KEEP_SCREEN_ON, false)) }
-    var autoGps by remember { mutableStateOf(prefs.getBoolean(PREF_AUTO_GPS, false)) }
     var showResetDialog by remember { mutableStateOf(false) }
-    val versionName = remember(context) { appVersionName(context) }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        ScreenHeader("تنظیمات", "شخصی‌سازی ظاهر و رفتار FIELDIX", onBack)
-
-        SectionTitle("ظاهر")
-        SettingsCard {
-            Text("حالت نمایش", color = LightText, fontWeight = FontWeight.Medium)
-            listOf("light" to "روشن", "dark" to "تیره", "ocean" to "آبی–فیروزه‌ای").forEach { (key, title) ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onThemeChange(key) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+    Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("تنظیمات FIELDIX", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("حالت نمایش", color = LightText, fontWeight = FontWeight.SemiBold)
+        listOf("light" to "روشن", "dark" to "تیره", "ocean" to "آبی–فیروزه‌ای").forEach { (key, title) ->
+            Card(Modifier.fillMaxWidth().clickable { onThemeChange(key) },
+                colors = CardDefaults.cardColors(containerColor = if (selectedTheme == key) MenuCardSurface else CardSurface)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = selectedTheme == key, onClick = { onThemeChange(key) })
-                    Text(title, color = LightText)
+                    Text(title, color = if (selectedTheme == key && selectedTheme != "light") MenuText else LightText)
                 }
             }
-            HorizontalDivider(color = SecondaryText.copy(alpha = 0.25f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("اندازه فونت", color = LightText, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text("${(fontScale * 100).toInt()}٪", color = MineralGreen, fontWeight = FontWeight.Bold)
-            }
-            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("کوچک", color = SecondaryText, fontSize = 11.sp)
-                Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
-            }
-            Text("تغییرات به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
         }
-
-        SectionTitle("برداشت صحرایی")
-        SettingsCard {
-            OutlinedTextField(
-                value = defaultGeologist,
-                onValueChange = {
-                    defaultGeologist = it
-                    prefs.edit().putString(PREF_DEFAULT_GEOLOGIST, it.trim()).apply()
-                },
-                label = { Text("نام زمین‌شناس پیش‌فرض") },
-                supportingText = { Text("در فرم هر نقطه جدید به‌صورت خودکار وارد می‌شود.") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MineralGreen,
-                    focusedLabelColor = MineralGreen,
-                    cursorColor = MineralGreen
-                )
-            )
-            HorizontalDivider(color = SecondaryText.copy(alpha = 0.25f))
-            SettingSwitchRow(
-                title = "روشن ماندن صفحه",
-                detail = "هنگام ثبت اطلاعات نقطه، صفحه خودکار خاموش نمی‌شود.",
-                checked = keepScreenOn,
-                onCheckedChange = {
-                    keepScreenOn = it
-                    prefs.edit().putBoolean(PREF_KEEP_SCREEN_ON, it).apply()
-                }
-            )
-            HorizontalDivider(color = SecondaryText.copy(alpha = 0.25f))
-            SettingSwitchRow(
-                title = "دریافت خودکار GPS",
-                detail = "با باز شدن فرم نقطه جدید، مختصات بدون فشردن دکمه دریافت می‌شود (نیازمند مجوز موقعیت مکانی).",
-                checked = autoGps,
-                onCheckedChange = {
-                    autoGps = it
-                    prefs.edit().putBoolean(PREF_AUTO_GPS, it).apply()
-                }
-            )
+        Spacer(Modifier.height(8.dp))
+        Text("اندازه فونت", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text("اندازه فعلی: ${(fontScale * 100).toInt()}٪", color = SecondaryText)
+        Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("کوچک", color = SecondaryText, fontSize = 11.sp)
+            Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
         }
-
-        SectionTitle("مدیریت فهرست‌ها")
+        Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("مدیریت فهرست‌ها", color = LightText, fontWeight = FontWeight.SemiBold)
         Text(
-            "برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کنید. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد.",
-            color = SubtleText, fontSize = 12.sp, lineHeight = 18.sp
+            "برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کن. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد.",
+            color = SecondaryText, fontSize = 12.sp
         )
         referenceListDefinitions.forEach { (key, label) ->
-            SettingsCard {
-                Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (referenceFileNames[key].isNullOrBlank()) "فایلی برای این فهرست ثبت نشده است." else "فایل ذخیره‌شده: " + referenceFileNames[key],
-                    color = SecondaryText, fontSize = 11.sp
-                )
-                OutlinedButton(
-                    onClick = { onImportReference(key) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (referenceFileNames[key].isNullOrBlank()) "بارگذاری فایل این فهرست" else "جایگزینی فایل این فهرست")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = CardSurface)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (referenceFileNames[key].isNullOrBlank()) "فایلی برای این فهرست ثبت نشده است." else "فایل ذخیره‌شده: " + referenceFileNames[key],
+                        color = SecondaryText, fontSize = 11.sp
+                    )
+                    OutlinedButton(
+                        onClick = { onImportReference(key) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (referenceFileNames[key].isNullOrBlank()) "بارگذاری فایل این فهرست" else "جایگزینی فایل این فهرست")
+                    }
                 }
             }
         }
-
-        SectionTitle("مدیریت اطلاعات")
-        SettingsCard {
-            Text(
-                "برای شروع یک پروژه یا برداشت جدید، می‌توانید تمام اطلاعات ثبت‌شده را پاک کنید. پیش از این کار، در صورت نیاز خروجی Excel بگیرید.",
-                color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp
-            )
-            OutlinedButton(
-                onClick = { showResetDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
-            ) {
-                Text("بازنشانی همه داده‌ها")
-            }
-        }
-
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("مدیریت اطلاعات", color = LightText, fontWeight = FontWeight.SemiBold)
         Text(
-            "FIELDIX" + if (versionName.isNotBlank()) " · نسخه $versionName" else "",
-            color = SubtleText, fontSize = 11.sp,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
-            textAlign = TextAlign.Center
+            "برای شروع یک پروژه یا برداشت جدید، می‌توانید تمام اطلاعات ثبت‌شده را پاک کنید. پیش از این کار، در صورت نیاز خروجی Excel بگیرید.",
+            color = SecondaryText, fontSize = 12.sp
         )
+        OutlinedButton(
+            onClick = { showResetDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
+        ) {
+            Text("بازنشانی همه داده‌ها")
+        }
     }
     if (showResetDialog) {
         AlertDialog(
@@ -2328,49 +2098,41 @@ private fun SettingsScreen(
 
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val versionName = remember(context) { appVersionName(context) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().background(Navy).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenHeader("درباره FIELDIX", null, onBack)
-        Image(
-            painter = painterResource(R.drawable.fieldix_icon),
-            contentDescription = "FIELDIX",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(22.dp))
-        )
-        Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Field Geology Data Collection System", color = SubtleText, fontSize = 12.sp)
-        Spacer(Modifier.height(4.dp))
-        SettingsCard {
-            AboutRow("نوع سازنده", "شخص حقیقی")
-            AboutRow("نام سازنده", "V.Momen")
-            AboutRow("نام تجاری", "FIELDIX")
-            AboutRow("ایمیل", "vahidmomen70@gmail.com")
-            AboutRow("وب‌سایت", "تعریف نشده")
-            if (versionName.isNotBlank()) AboutRow("نسخه", versionName)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Designed & Developed by V.Momen", color = SubtleText, fontSize = 12.sp)
-        Text("© FIELDIX – All Rights Reserved", color = SubtleText, fontSize = 11.sp)
+        Text("FIELDIX", color = MineralGreen, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text("Field Geology Data Collection System", color = Color.LightGray, fontSize = 12.sp)
+        Spacer(Modifier.height(32.dp))
+        AboutRow("نوع سازنده", "شخص حقیقی")
+        AboutRow("نام سازنده", "V.Momen")
+        AboutRow("نام تجاری", "FIELDIX")
+        AboutRow("ایمیل", "vahidmomen70@gmail.com")
+        AboutRow("وب‌سایت", "تعریف نشده")
+        Spacer(Modifier.weight(1f))
+        Text("Designed & Developed by V.Momen", color = Color.LightGray, fontSize = 12.sp)
+        Text("© FIELDIX – All Rights Reserved", color = Color.LightGray, fontSize = 11.sp)
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("بازگشت") }
     }
 }
 
 @Composable
 private fun AboutRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = SecondaryText)
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color.LightGray)
         Text(value, color = LightText, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 private fun PlaceholderScreen(title: String, detail: String, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        ScreenHeader(title, null, onBack)
-        Text(detail, color = MenuText, fontSize = 15.sp, lineHeight = 24.sp)
+    Column(Modifier.fillMaxSize().background(Navy).padding(24.dp)) {
+        Text(title, color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        Text(detail, color = LightText, fontSize = 15.sp)
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("بازگشت") }
     }
 }
