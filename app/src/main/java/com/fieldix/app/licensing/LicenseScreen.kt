@@ -2,28 +2,23 @@ package com.fieldix.app.licensing
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import com.fieldix.app.LightText
-import com.fieldix.app.MenuText
-import com.fieldix.app.MineralGreen
-import com.fieldix.app.Navy
-import com.fieldix.app.ScreenHeader
-import com.fieldix.app.SecondaryText
-import com.fieldix.app.SectionTitle
-import com.fieldix.app.SettingsCard
-import com.fieldix.app.SubtleText
+
+private val LicenseNavy = Color(0xFF111820)
+private val LicenseSurface = Color(0xFF202D38)
+private val LicenseGreen = Color(0xFF8ED7B5)
+private val LicenseText = Color(0xFFF2F5F7)
 
 @Composable
 fun LicenseScreen(
@@ -38,38 +33,36 @@ fun LicenseScreen(
     LaunchedEffect(Unit) { deviceId = LicenseManager.getDeviceId(context) }
 
     Column(
-        Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().background(LicenseNavy).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ScreenHeader("مدیریت لایسنس", "وضعیت و فعال‌سازی FIELDIX", onBack)
-        SettingsCard {
-            Text(
-                when {
-                    status.isValid -> "وضعیت: لایسنس فعال"
-                    status.isTrial -> "وضعیت: دوره آزمایشی"
-                    else -> "وضعیت: نیازمند فعال‌سازی"
-                },
-                color = MineralGreen,
-                fontWeight = FontWeight.Bold
-            )
-            Text(status.message, color = LightText)
-            if (status.isTrial) {
-                Text("پایان دوره آزمایشی: ${java.text.DateFormat.getDateInstance().format(java.util.Date(status.trialEndsAt))}", color = LightText)
-            }
-            if (status.isValid) {
-                Text("شناسه لایسنس: ${status.licenseId}", color = LightText)
-                Text("ویرایش: ${status.edition}", color = LightText)
-                Text(if (status.expiresAt == 0L) "اعتبار: دائمی" else "اعتبار تا: ${java.text.DateFormat.getDateInstance().format(java.util.Date(status.expiresAt))}", color = LightText)
-            }
-        }
-        SectionTitle("شناسه این دستگاه")
-        SettingsCard {
-            SelectionContainer {
-                Text(deviceId, color = MineralGreen, fontSize = 13.sp)
+        Text("مدیریت لایسنس FIELDIX", color = LicenseGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = LicenseSurface), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    when {
+                        status.isValid -> "وضعیت: لایسنس فعال"
+                        status.isTrial -> "وضعیت: دوره آزمایشی"
+                        else -> "وضعیت: نیازمند فعال‌سازی"
+                    },
+                    color = LicenseGreen,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(status.message, color = LicenseText)
+                if (status.isTrial) {
+                    Text("پایان دوره آزمایشی: ${java.text.DateFormat.getDateInstance().format(java.util.Date(status.trialEndsAt))}", color = LicenseText)
+                }
+                if (status.isValid) {
+                    Text("شناسه لایسنس: ${status.licenseId}", color = LicenseText)
+                    Text("ویرایش: ${status.edition}", color = LicenseText)
+                    Text(if (status.expiresAt == 0L) "اعتبار: دائمی" else "اعتبار تا: ${java.text.DateFormat.getDateInstance().format(java.util.Date(status.expiresAt))}", color = LicenseText)
+                }
             }
         }
-        SectionTitle("فعال‌سازی")
+        Text("شناسه این دستگاه", color = LicenseText, fontWeight = FontWeight.SemiBold)
+        SelectionContainer {
+            Text(deviceId, color = LicenseGreen, fontSize = 12.sp)
+        }
         OutlinedTextField(
             value = code,
             onValueChange = { code = it; feedback = "" },
@@ -77,28 +70,24 @@ fun LicenseScreen(
             label = { Text("کد لایسنس") },
             placeholder = { Text("کد دریافتی را وارد کنید") },
             minLines = 3,
-            shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = MenuText, unfocusedTextColor = MenuText,
-                focusedBorderColor = MineralGreen, unfocusedBorderColor = SubtleText,
-                focusedLabelColor = MineralGreen, unfocusedLabelColor = SubtleText,
-                unfocusedPlaceholderColor = SubtleText, focusedPlaceholderColor = SubtleText,
-                cursorColor = MineralGreen
+                focusedTextColor = LicenseText, unfocusedTextColor = LicenseText,
+                focusedBorderColor = LicenseGreen, unfocusedBorderColor = Color.Gray
             )
         )
         Button(
             onClick = { feedback = onActivate(code) ?: "لایسنس با موفقیت فعال شد." },
             enabled = code.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp)
+            modifier = Modifier.fillMaxWidth()
         ) { Text("فعال‌سازی") }
-        if (feedback.isNotBlank()) Text(feedback, color = MineralGreen)
+        if (feedback.isNotBlank()) Text(feedback, color = LicenseGreen)
         Text(
             "برای صدور کد، شناسه دستگاه را برای مالک نرم‌افزار ارسال کنید. فعال‌سازی پس از دریافت کد امضاشده، بدون اینترنت نیز قابل بررسی است.",
-            color = SubtleText,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
+            color = Color.LightGray,
+            fontSize = 12.sp
         )
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("بازگشت") }
     }
 }
