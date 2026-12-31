@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,7 +47,7 @@ internal fun SampleDescScreen(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Text("ثبت نمونه و توضیحات مرتبط با نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Text("ثبت نمونه و توضیحات مرتبط با نقطه برداشت", color = fieldixColors.muted, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         if (pointNumbers.isEmpty()) Text("برای ثبت نمونه، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = SampleGreen)
 
@@ -78,12 +77,12 @@ internal fun SampleDescScreen(
                         }
                     }
                 }
-                Text("کدهای ثبت‌شده قبلی به‌عنوان پیشنهاد نمایش داده می‌شوند؛ ورود کد جدید نیز مجاز است.", color = Color.LightGray, fontSize = 11.sp)
+                Text("کدهای ثبت‌شده قبلی به‌عنوان پیشنهاد نمایش داده می‌شوند؛ ورود کد جدید نیز مجاز است.", color = fieldixColors.muted, fontSize = 11.sp)
                 OutlinedTextField(
                     value = analysisType, onValueChange = { analysisType = it },
                     label = { Text("Anlz_Typ") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
-                Text("این فیلد کاملاً دستی است و از فهرست مرجع استفاده نمی‌کند.", color = Color.LightGray, fontSize = 11.sp)
+                Text("این فیلد کاملاً دستی است و از فهرست مرجع استفاده نمی‌کند.", color = fieldixColors.muted, fontSize = 11.sp)
 
                 ExposedDropdownMenuBox(expanded = propertyExpanded, onExpandedChange = { propertyExpanded = !propertyExpanded }) {
                     OutlinedTextField(

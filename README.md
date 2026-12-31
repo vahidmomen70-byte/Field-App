@@ -89,6 +89,12 @@ Open the project in Android Studio or use the repository's GitHub Actions workfl
 
 The Android application module is located in `app/`.
 
+## Field interface redesign
+
+The compact field interface uses a home dashboard with recorded points, a four-tab navigation bar, six expandable collection sections, adaptive field pairs, and light, dark and combined themes. It retains the existing point schema, single-save workflow, GPS/UTM, reference imports, licensing and XLS export. The existing `ocean` theme key is retained for the combined palette.
+
+Before installing a release, verify on an Android device: create and edit a point, capture UTM coordinates, test reference/manual inputs, save and reopen the point, export XLS, and switch themes and font size. The pull-request build produces an unsigned-for-release debug preview; preserve existing field data and use a test device if the signing key differs.
+
 ## Ownership and copyright
 
 FIELDIX is proprietary software.
